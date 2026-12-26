@@ -76,7 +76,7 @@ export function demoData(now) {
       ]),
     },
     widgets: [
-      { id: 'w1', name: 'New internships', kind: 'find', request: 'Find marketing, economics and finance internships in Australia.', maxItems: 8, paused: false, order: 1 },
+      { id: 'w1', name: 'New internships', kind: 'find', request: 'Find internships near me that are still open.', maxItems: 8, paused: false, order: 1 },
       { id: 'w2', name: 'Video ideas', kind: 'ideas', request: 'Short video ideas about student life.', maxItems: 3, paused: false, order: 2 },
     ],
     widgetData: {

@@ -1,0 +1,12 @@
+{
+  "home": { "name": "Sydney", "lat": -33.87, "lon": 151.21, "tz": "Australia/Sydney" },
+  "clocks": [
+    { "name": "Sydney", "tz": "Australia/Sydney" },
+    { "name": "London", "tz": "Europe/London" }
+  ],
+  "stocks": [
+    { "symbol": "^GSPC", "name": "S&P 500" },
+    { "symbol": "AUDUSD=X", "name": "AUD to USD" }
+  ],
+  "channels": []
+}
