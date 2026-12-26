@@ -4,12 +4,14 @@ import { XMLParser } from 'fast-xml-parser';
 const CHANNEL_ID = 'UC[\\w-]{22}';
 
 export function parseWeather(json) {
-  const { current, daily } = json;
+  const { current, hourly, daily } = json;
   return {
     now: current.temperature_2m,
+    feelsLike: current.apparent_temperature,
     code: current.weather_code,
     sunrise: daily.sunrise[0],
     sunset: daily.sunset[0],
+    hours: hourly.temperature_2m.slice(0, 24), // today, one per hour
     days: daily.time.map((date, i) => ({
       date,
       code: daily.weather_code[i],
@@ -42,6 +44,7 @@ export function parseStock(json, name) {
     changePct: previousClose ? ((price - previousClose) / previousClose) * 100 : null,
     currency: meta.currency,
     asOf: new Date(meta.regularMarketTime * 1000).toISOString(),
+    history: closes, // for the small chart
   };
 }
 

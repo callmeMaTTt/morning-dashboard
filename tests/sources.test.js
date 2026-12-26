@@ -21,6 +21,9 @@ test('parseWeather: today, now and five days', () => {
   const w = parseWeather(json('weather.json'));
   assert.equal(w.now, 11.4);
   assert.equal(w.code, 3);
+  assert.equal(w.feelsLike, 9.8);
+  assert.equal(w.hours.length, 24); // today only
+  assert.equal(w.hours[23], 17.5);
   assert.equal(w.sunrise, '2030-01-01T08:38');
   assert.equal(w.sunset, '2030-01-01T17:58');
   assert.equal(w.days.length, 5);
@@ -34,7 +37,7 @@ test('parseWeather: a broken reply is an error, not empty weather', () => {
 test('parseStock: change uses the last two real closes, not chartPreviousClose', () => {
   assert.deepEqual(parseStock(json('stock.json'), 'Example Ltd'), {
     symbol: 'EXMPL', name: 'Example Ltd', price: 110, previousClose: 100, changePct: 10,
-    currency: 'USD', asOf: new Date(1893510000 * 1000).toISOString(),
+    currency: 'USD', asOf: new Date(1893510000 * 1000).toISOString(), history: [90, 95, 100, 110],
   });
 });
 

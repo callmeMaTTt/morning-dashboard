@@ -14,13 +14,16 @@ export function demoData(now) {
     messages: [{ sender: `${id}@example.com`, addressDisplayNames: [{ displayName: name, emailAddress: `${id}@example.com` }], subject, date: ago(hours) }],
   });
   const section = data => ({ status: 'ok', fetchedAt: ago(1), message: null, data });
-  const stock = (symbol, name, price, changePct, currency) => ({ symbol, name, price, previousClose: price / (1 + changePct / 100), changePct, currency, asOf: ago(9) });
+  const wave = [0, 1.2, 0.4, -0.8, -1.5, -0.6, 0.9, 1.8, 1.1, 2.2, 1.4, 0.2, -0.4, 0.3, 0];
+  const stock = (symbol, name, price, changePct, currency) => ({ symbol, name, price, previousClose: price / (1 + changePct / 100), changePct, currency, asOf: ago(9), history: wave.map((w, i) => price * (1 + w / 100 + (i - 14) * changePct / 300)) });
   const video = (videoId, title, channel, hours) => ({ videoId, title, channel, publishedAt: ago(hours), url: 'https://example.com/video' });
 
   return {
     config: {
       home: { name: 'Sydney', lat: -33.87, lon: 151.21, tz: HOME },
       clocks: [{ name: 'Sydney', tz: HOME }, { name: 'London', tz: 'Europe/London' }, { name: 'New York', tz: 'America/New_York' }],
+      stocks: [{ symbol: '^EXA', name: 'Example 500' }, { symbol: 'AUDEUR=X', name: 'AUD to EUR' }],
+      channels: [{ name: 'Example Economics', url: 'https://www.youtube.com/@example', channelId: null }],
     },
     events: [
       { summary: 'Library book due', start: { date: today }, end: { date: addDays(today, 1) } },
@@ -36,12 +39,6 @@ export function demoData(now) {
       mail('news', 'The Example Letter', 'Five charts that explain the week', 14),
       mail('gym', 'Sample Gym', 'Your class booking', 26),
     ],
-    tasks: [
-      { id: 'a', title: 'Reply to Jo about the presentation', done: false, createdAt: ago(40), doneAt: null },
-      { id: 'b', title: 'Read chapter 4', done: false, createdAt: ago(20), doneAt: null },
-      { id: 'c', title: 'Return library book', done: false, createdAt: ago(3), doneAt: null },
-      { id: 'd', title: 'Pay phone bill', done: true, createdAt: ago(50), doneAt: ago(4) },
-    ],
     snapshot: {
       generatedAt: ago(1),
       briefing: {
@@ -55,7 +52,8 @@ export function demoData(now) {
         emailIds: ['jo', 'careers'],
       },
       weather: section({
-        now: 19.4, code: 2, sunrise: `${today}T05:52`, sunset: `${today}T20:07`,
+        now: 19.4, feelsLike: 18.1, code: 2, sunrise: `${today}T05:52`, sunset: `${today}T20:07`,
+        hours: [17, 17, 17, 17, 17, 17, 18, 18, 19, 20, 21, 22, 23, 24, 24, 24, 23, 22, 21, 20, 19, 19, 18, 18],
         days: [[61, 24, 17, 80], [80, 23, 16, 60], [2, 27, 17, 10], [0, 31, 19, 0], [95, 29, 20, 70]]
           .map(([code, max, min, rainChance], i) => ({ date: addDays(today, i), code, max, min, rainChance })),
       }),
@@ -71,6 +69,8 @@ export function demoData(now) {
         video('v2', 'A week in the life of a startup intern', 'Sample Startups', 11),
         video('v3', 'Edit faster: 10 shortcuts', 'Pretend Films', 28),
         video('v4', 'What interest rates do to house prices', 'Example Economics', 75),
+        video('v5', 'Reading a balance sheet in five minutes', 'Pretend Finance', 98),
+        video('v6', 'How a small team launched in a month', 'Sample Startups', 122),
       ]),
     },
     widgets: [

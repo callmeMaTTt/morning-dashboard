@@ -68,11 +68,25 @@ export function formatPrice(price, symbol) {
   return price.toLocaleString('en-AU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-export function sortTasks(tasks) {
-  const by = key => (a, b) => String(a[key] ?? '').localeCompare(String(b[key] ?? ''));
-  const open = tasks.filter(t => !t.done).sort(by('createdAt'));
-  const done = tasks.filter(t => t.done).sort((a, b) => by('doneAt')(b, a));
-  return [...open, ...done];
+// ISO week number: weeks start on Monday, and week 1 holds the year's first Thursday.
+export function isoWeek(key) {
+  const date = new Date(`${key}T00:00:00Z`);
+  const weekday = (date.getUTCDay() + 6) % 7;
+  const thursday = Date.parse(addDays(key, 3 - weekday));
+  const yearStart = Date.UTC(new Date(thursday).getUTCFullYear(), 0, 1);
+  return Math.floor((thursday - yearStart) / (7 * 864e5)) + 1;
+}
+
+// Points for a small SVG line chart, or null if there is no line to draw.
+export function sparkline(values, width, height) {
+  if (!values || values.length < 2) return null;
+  const low = Math.min(...values);
+  const range = Math.max(...values) - low;
+  const round = n => Math.round(n * 10) / 10;
+  return values.map((v, i) => {
+    const y = range ? height - ((v - low) / range) * height : height / 2;
+    return `${round((i / (values.length - 1)) * width)},${round(y)}`;
+  }).join(' ');
 }
 
 export function safeUrl(value) {
@@ -154,4 +168,65 @@ export function ageLabel(iso, now) {
   if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h ago`;
   const days = Math.floor(minutes / 1440);
   return days < 60 ? `${days}d ago` : `${Math.floor(days / 30)}mo ago`;
+}
+
+// A tidy link to a YouTube channel, or null if it isn't one.
+export function channelUrl(value) {
+  let link;
+  try {
+    const text = String(value ?? '').trim();
+    link = new URL(/^[a-z]+:/i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(link.protocol) || !['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(link.hostname)) return null;
+  const path = link.pathname.match(/^\/(@[^/]+|channel\/UC[\w-]{22}|c\/[^/]+|user\/[^/]+)/);
+  return path ? `https://www.youtube.com/${path[1]}` : null;
+}
+
+function isTimeZone(tz) {
+  // Some browsers accept short names such as "EST", which don't follow daylight saving.
+  if (!tz.includes('/') && tz !== 'UTC') return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Checks what was typed into Settings. Returns tidy settings and a list of problems in plain words.
+export function validateConfig(raw, previousChannels = []) {
+  const errors = [];
+  const text = value => String(value ?? '').trim();
+  const filled = list => list.map(row => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, text(v)])))
+    .filter(row => Object.values(row).some(Boolean));
+  const checkZone = (tz, who) => {
+    if (!isTimeZone(tz)) errors.push(`${who}: "${tz}" isn't a time zone. Use one like Europe/Madrid.`);
+  };
+  const number = (value, label, limit) => {
+    const n = text(value) === '' ? NaN : Number(value);
+    if (!(Math.abs(n) <= limit)) errors.push(`${label} must be a number from -${limit} to ${limit}.`);
+    return n;
+  };
+
+  const home = { name: text(raw.home.name), lat: number(raw.home.lat, 'Latitude', 90), lon: number(raw.home.lon, 'Longitude', 180), tz: text(raw.home.tz) };
+  if (!home.name) errors.push('Add a name for your home city.');
+  checkZone(home.tz, home.name || 'Home city');
+
+  const clocks = filled(raw.clocks).map(({ name, tz }) => ({ name: name || tz, tz }));
+  clocks.forEach(c => checkZone(c.tz, c.name || 'Clock'));
+  if (clocks.length > 6) errors.push('You can have up to 6 clocks.');
+
+  const stocks = filled(raw.stocks).map(({ symbol, name }) => ({ symbol: symbol.toUpperCase(), name: name || symbol.toUpperCase() }));
+  stocks.filter(s => !s.symbol).forEach(s => errors.push(`${s.name}: add its Yahoo Finance symbol.`));
+  if (stocks.length > 10) errors.push('You can have up to 10 stocks.');
+
+  const channels = filled(raw.channels).map(({ name, url }) => {
+    const tidy = channelUrl(url);
+    if (!tidy) errors.push(`${name || url}: that isn't a link to a YouTube channel. It should look like youtube.com/@name.`);
+    return { name: name || (tidy ?? '').split('/').pop(), url: tidy, channelId: previousChannels.find(c => c.url === tidy)?.channelId ?? null };
+  });
+
+  return { config: { home, clocks, stocks, channels }, errors };
 }

@@ -3,99 +3,116 @@
 <head>
 <meta charset="utf-8">
 <title>Today</title>
-<meta name="claude:search" content="A dark, compact morning dashboard showing one day at a glance: a short written briefing, calendar, email, tasks, weather, markets, video uploads, world clocks and custom widgets, in three columns of small panels.">
+<meta name="claude:search" content="A dark, compact morning dashboard showing one day at a glance: a short written briefing, calendar, email, weather, markets, video uploads, world clocks and custom widgets, in three columns of small panels.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
+/* The look is inspired by Glance (github.com/glanceapp/glance). No Glance code is used. */
 :root {
   color-scheme: dark;
-  --bg: #0c0d10; --panel: #15171c; --line: #262a32; --hover: #1d2027;
-  --ink: #eceef2; --soft: #a3a9b6; --accent: #8fc7ff; --up: #6fd49a; --down: #ff8b8b;
+  --bg: hsl(240 8% 9%); --card: hsl(240 8% 10.5%); --line: hsl(240 8% 14.5%); --raised: hsl(240 8% 17%);
+  --bright: hsl(240 8% 90%); --ink: hsl(240 6% 74%); --soft: hsl(240 6% 60%);
+  --accent: hsl(43 50% 70%); --down: hsl(0 70% 70%);
 }
 * { box-sizing: border-box; min-width: 0; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 Figtree, system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-x: clip; }
-main { max-width: 1320px; margin: 0 auto; padding: 20px 16px 32px; display: grid; gap: 14px; }
-h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; }
-ul, ol { list-style: none; }
-h2 { font-size: 14px; font-weight: 600; color: var(--soft); }
-a { color: inherit; text-decoration: none; }
-a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-button, input { font: inherit; color: inherit; }
-button { background: none; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; color: var(--soft); }
-button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
-button:disabled { opacity: .5; cursor: default; }
-.soft { color: var(--soft); }
-.small { font-size: 14px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.6 "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; overflow-x: clip; }
+main { max-width: 1600px; margin: 0 auto; padding: 13px 24px 40px; display: grid; gap: 26px; }
+h1, h2, p, ul { margin: 0; padding: 0; font-weight: 400; }
+ul { list-style: none; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+button { font: inherit; color: var(--soft); background: none; border: 0; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
+button:hover:not(:disabled) { color: var(--bright); }
+button:disabled { opacity: .55; cursor: default; }
+.soft { color: var(--soft); } .bright { color: var(--bright); } .small { font-size: 13px; }
 .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wrap { overflow-wrap: anywhere; }
+.meta > * + *::before { content: "•"; color: var(--soft); opacity: .6; margin: 0 .55em; }
 
-/* Layout: one column by default; script moves panels into columns on wide screens. */
-#columns, .column { display: grid; gap: 14px; align-content: start; }
-#custom { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-@media (min-width: 1001px) { #columns { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); } }
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-.panel > header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-.rows > li + li { border-top: 1px solid var(--line); }
-.rows > li { padding: 8px 0; }
-.rows > li:last-child { padding-bottom: 0; }
+/* Top bar */
+#bar { display: flex; flex-wrap: wrap; align-items: stretch; border: 1px solid var(--line); background: var(--card); border-radius: 5px; padding-right: 8px; }
+#bar .logo { width: 46px; min-height: 44px; display: grid; place-items: center; font-size: 18px; color: var(--bright); border-right: 1px solid var(--line); margin-right: 24px; }
+#bar h1 { font-size: 15px; color: var(--bright); display: grid; align-items: center; border-bottom: 2px solid var(--accent); margin: 0 auto -1px 0; }
+#bar .actions { display: flex; flex-wrap: wrap; align-items: center; }
+#updated { padding: 0 10px; }
 
-/* Briefing */
-#briefing { padding: 6px 0 8px; }
-h1 { font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; margin-bottom: 12px; }
-#briefing .body { font-size: 16px; max-width: 74ch; display: grid; gap: 4px; }
-#briefing .body p:first-child { font-weight: 600; }
+/* Layout: one column by default; script moves widgets into columns on wide screens. */
+#columns, .column { display: grid; gap: 26px; align-content: start; }
+#custom { display: grid; gap: 26px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+@media (min-width: 1001px) { #columns { grid-template-columns: minmax(0, 300px) minmax(0, 1fr) minmax(0, 300px); } }
+h2 { font-size: 14px; text-transform: uppercase; color: var(--soft); padding: 0 18px; margin-bottom: 9px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 15px 17px; }
+.list { display: grid; gap: 14px; }
+.lines > li + li { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.more { text-transform: uppercase; padding: 0; margin-top: 14px; }
 
 /* Widgets */
-.clock { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 10px; }
-.clock b { font-size: 22px; font-weight: 600; }
-.clock > :nth-child(even) { text-align: right; }
-.month { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 14px; row-gap: 2px; }
-.month span { padding: 4px 0; }
-.month .today { background: var(--accent); color: var(--bg); font-weight: 700; border-radius: 6px; }
-.event { display: grid; grid-template-columns: 112px 1fr; gap: 0 12px; }
+#briefing .body { font-size: 15px; display: grid; gap: 3px; }
+#briefing .body > p:first-child { color: var(--bright); }
+.pair { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.big { font-size: 18px; color: var(--bright); }
+.zones { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; display: grid; gap: 8px; }
+.zones li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; }
+.month { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; margin-top: 10px; row-gap: 1px; }
+.month span { padding: 5px 0; }
+.month .head { font-size: 11px; color: var(--soft); }
+.month .today { background: var(--raised); color: var(--bright); border-radius: 5px; box-shadow: inset 0 0 0 1px var(--accent); }
+.event { display: grid; grid-template-columns: 15ch 1fr; gap: 0 14px; }
 .event .place { grid-column: 2; }
-.event.past { color: var(--soft); }
-.event.now { box-shadow: inset 3px 0 var(--accent); padding-left: 12px !important; margin-left: -16px; padding-left: 16px !important; }
-.event.now .when { color: var(--accent); font-weight: 600; }
-.tomorrow { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
-.mail { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
-.mail .subject { grid-column: 1 / -1; }
-.tag { color: var(--accent); font-weight: 600; }
-.task { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 4px 0 !important; }
-.task label { padding: 6px 0; cursor: pointer; }
-.task input { width: 18px; height: 18px; margin: 8px 0 0; accent-color: var(--accent); }
-.task.done label { color: var(--soft); text-decoration: line-through; }
-#task-form { display: flex; gap: 6px; margin-bottom: 6px; }
-input[type=text] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 16px; }
-.nowline { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.nowline b { font-size: 34px; line-height: 1; font-weight: 600; }
-svg.icon { width: 22px; height: 22px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.nowline svg { width: 38px; height: 38px; }
-.day { display: grid; grid-template-columns: 40px 24px 1fr auto; gap: 10px; align-items: center; }
-.stock { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
+.event .title, .mail .title, .item .title, .video .title { font-size: 15px; }
+.mail .title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.event.past { opacity: .72; }
+.event.now .when { color: var(--accent); }
+.tomorrow { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.tag { color: var(--accent); }
+.sky { text-align: center; }
+.hours { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); align-items: end; height: 104px; margin: 6px 0 24px; }
+.daylight { position: absolute; top: 18px; bottom: 0; border-radius: 16px 16px 0 0; background: linear-gradient(hsl(50 50% 30% / .32), transparent); }
+.hour { position: relative; display: grid; justify-items: center; }
+.hour i { width: 8px; border-radius: 4px 4px 0 0; background: linear-gradient(hsl(240 8% 42%), hsl(240 8% 16%)); }
+.hour.now i { background: linear-gradient(hsl(240 25% 78%), hsl(240 10% 34%)); }
+.hour b { font-weight: 400; font-size: 13px; color: var(--bright); }
+.hour small { position: absolute; top: 100%; padding-top: 4px; font-size: 11px; color: var(--soft); }
+.day { display: grid; grid-template-columns: 4ch 20px 1fr auto; gap: 10px; align-items: center; }
+svg.icon { width: 18px; height: 18px; stroke: var(--soft); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.stock { display: grid; grid-template-columns: 1fr 58px 9ch; gap: 0 10px; align-items: center; }
 .stock .right { text-align: right; }
-.up { color: var(--up); } .down { color: var(--down); }
-.item { display: grid; gap: 2px; }
-.item .title { font-weight: 600; }
-.item .actions { display: flex; gap: 2px; margin-left: -8px; }
+.stock svg { width: 58px; height: 26px; fill: none; stroke: hsl(240 8% 50%); stroke-width: 1.5; stroke-linejoin: round; overflow: visible; }
+.up { color: var(--accent); } .down { color: var(--down); }
+.item .actions { display: flex; gap: 4px; margin-left: -10px; }
 .item [aria-pressed=true] { color: var(--accent); }
 
+/* Settings */
+dialog { width: min(680px, calc(100vw - 20px)); max-height: calc(100dvh - 40px); overflow-y: auto; background: var(--card); color: var(--ink); border: 1px solid hsl(240 8% 26%); border-radius: 5px; padding: 20px; }
+dialog::backdrop { background: hsl(240 8% 4% / .75); }
+dialog h2 { padding: 0; margin: 22px 0 8px; }
+dialog h2:first-child { margin-top: 0; }
+input { font: inherit; font-size: 16px; width: 100%; color: var(--bright); background: var(--bg); border: 1px solid hsl(240 8% 26%); border-radius: 5px; padding: 7px 10px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fields label { color: var(--soft); font-size: 13px; }
+.row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 8px; }
+.row.wide { grid-template-columns: 2fr 3fr auto; }
+.add { color: var(--accent); margin-left: -10px; }
+#problems { color: var(--down); margin-top: 14px; display: grid; gap: 4px; }
+.buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; }
+.primary { background: var(--accent); color: var(--bg); }
+.primary:hover:not(:disabled) { color: var(--bg); filter: brightness(1.1); }
+
 /* States */
-.loading i { display: block; height: 14px; border-radius: 4px; background: var(--hover); margin: 10px 0; }
+.loading i { display: block; height: 13px; border-radius: 3px; background: var(--raised); margin: 8px 0; }
 .loading i:nth-child(2) { width: 80%; } .loading i:nth-child(3) { width: 55%; }
 @media (prefers-reduced-motion: no-preference) { .loading i { animation: pulse 1.4s ease-in-out infinite alternate; } @keyframes pulse { to { opacity: .45; } } }
-.error button { color: var(--accent); margin-left: -8px; }
-.note { color: var(--soft); font-size: 14px; margin-top: 8px; }
+.error button { color: var(--accent); margin-left: -10px; }
+.note { color: var(--soft); font-size: 13px; margin-top: 12px; }
+#stale { color: var(--accent); margin: 0 18px 9px; }
 
-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; color: var(--soft); }
-footer span { margin-right: auto; }
-#sample { background: var(--hover); border-radius: 10px; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+#sample { display: flex; flex-wrap: wrap; align-items: center; color: var(--soft); border: 1px dashed var(--raised); border-radius: 5px; padding: 4px 8px 4px 17px; }
 #sample span { margin-right: auto; }
-#sample [aria-pressed=true] { color: var(--accent); font-weight: 600; }
-#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 8px; padding: 6px 8px 6px 16px; display: flex; gap: 8px; align-items: center; max-width: calc(100vw - 32px); }
-#toast button { color: var(--bg); font-weight: 700; text-decoration: underline; }
-#toast button:hover { background: none; color: var(--bg); }
+#sample [aria-pressed=true] { color: var(--accent); }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--raised); color: var(--bright); border: 1px solid hsl(240 8% 26%); border-radius: 5px; padding: 6px 8px 6px 16px; display: flex; gap: 8px; align-items: center; max-width: calc(100vw - 32px); }
+#toast button { color: var(--accent); }
+@media (max-width: 600px) { main { padding-inline: 10px; gap: 20px; } #columns { gap: 20px; } #bar .logo { margin-right: 14px; } #bar .actions { width: 100%; border-top: 1px solid var(--line); justify-content: space-between; } h2 { padding: 0 10px; } .event { grid-template-columns: 1fr; } .event .place { grid-column: 1; } }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -119,27 +136,39 @@ footer span { margin-right: auto; }
     <button data-preview="empty" aria-pressed="false">Empty</button>
     <button data-preview="error" aria-pressed="false">Errors</button>
   </div>
-  <section id="briefing" aria-labelledby="date"><h1 id="date">Today</h1><div class="body" aria-live="polite"></div></section>
-  <!-- In phone order. On wide screens the script moves panels into columns. -->
+  <header id="bar">
+    <span class="logo" aria-hidden="true">T</span>
+    <h1 id="date">Today</h1>
+    <div class="actions"><span id="updated" class="soft">Not updated yet</span>
+      <button id="refresh">Refresh</button>
+      <button id="settings">Settings</button>
+      <button id="add-widget" disabled title="Not built yet">Add widget</button></div>
+  </header>
+  <section id="briefing"><h2>Briefing</h2><p id="stale" class="note" hidden></p><div class="card body" aria-live="polite"></div></section>
+  <!-- In phone order. On wide screens the script moves widgets into columns. -->
   <div id="columns">
-    <section class="panel" id="calendar"><header><h2>Today’s calendar</h2></header><div class="body"></div></section>
-    <section class="panel" id="tasks"><header><h2>Tasks</h2></header>
-      <form id="task-form"><input type="text" id="new-task" maxlength="200" placeholder="Add a task" aria-label="Add a task" autocomplete="off"><button>Add</button></form>
-      <div class="body"></div></section>
-    <section class="panel" id="email"><header><h2>Emails needing you</h2></header><div class="body"></div></section>
+    <section id="calendar"><h2>Today’s calendar</h2><div class="card body"></div></section>
+    <section id="email"><h2>Emails needing you</h2><div class="card body"></div></section>
     <div id="custom"></div>
-    <section class="panel" id="weather"><header><h2>Weather</h2><span class="small soft" id="city"></span></header><div class="body"></div></section>
-    <section class="panel" id="clocks"><header><h2>Clocks</h2></header><div class="body"></div></section>
-    <section class="panel" id="stocks"><header><h2>Markets</h2></header><div class="body"></div></section>
-    <section class="panel" id="youtube"><header><h2>YouTube uploads</h2></header><div class="body"></div></section>
-    <section class="panel" id="month"><header><h2 id="month-name">Month</h2></header><div class="body"></div></section>
+    <section id="weather"><h2>Weather</h2><div class="card body"></div></section>
+    <section id="clocks"><h2>Clocks</h2><div class="card body"></div></section>
+    <section id="stocks"><h2>Markets</h2><div class="card body"></div></section>
+    <section id="youtube"><h2>YouTube uploads</h2><div class="card body"></div></section>
+    <section id="month"><h2>Month</h2><div class="card body"></div></section>
   </div>
-  <footer class="small"><span id="updated">Not updated yet</span>
-    <button id="refresh">Refresh</button>
-    <button id="settings" disabled title="Not built yet">Settings</button>
-    <button id="add-widget" disabled title="Not built yet">Add widget</button>
-  </footer>
 </main>
+<dialog id="settings-panel" aria-label="Settings"><form id="settings-form" novalidate>
+  <h2>Home city</h2>
+  <div class="fields"><label>Name<input id="home-name" autocomplete="off"></label><label>Time zone<input id="home-tz" list="zones" autocomplete="off"></label>
+    <label>Latitude<input id="home-lat" inputmode="text" autocomplete="off"></label><label>Longitude<input id="home-lon" inputmode="text" autocomplete="off"></label></div>
+  <h2>Clocks</h2><div id="edit-clocks"></div>
+  <h2>Stocks</h2><p class="note">Use the symbol from Yahoo Finance, such as ^GSPC or AUDEUR=X.</p><div id="edit-stocks"></div>
+  <h2>YouTube channels</h2><div id="edit-channels"></div>
+  <p class="note">Changes to weather, stocks and channels appear after the next morning update.</p>
+  <div id="problems" role="alert"></div>
+  <div class="buttons"><button type="button" id="settings-cancel">Cancel</button><button class="primary" id="settings-save">Save</button></div>
+  <datalist id="zones"></datalist>
+</form></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 
 <script type="module">
@@ -163,15 +192,32 @@ function link(url, text, className) {
   return node;
 }
 function icon(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('class', 'icon');
   svg.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  const use = document.createElementNS(SVG, 'use');
   use.setAttribute('href', `#i-${name}`);
   svg.append(use);
   return svg;
 }
-const rows = nodes => el('ul', 'rows', ...nodes);
+const SVG = 'http://www.w3.org/2000/svg';
+const lines = nodes => el('ul', 'lines', ...nodes);
+// A list that shows the first five and hides the rest behind "Show more".
+function list(nodes, limit = 5) {
+  const ul = el('ul', 'list', ...nodes);
+  const extra = nodes.slice(limit);
+  if (!extra.length) return [ul];
+  const toggle = button('', () => set(toggle.getAttribute('aria-expanded') !== 'true'));
+  toggle.className = 'more';
+  const set = open => {
+    extra.forEach(n => { n.hidden = !open; });
+    toggle.textContent = open ? 'Show less' : `Show ${extra.length} more`;
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  set(false);
+  return [ul, toggle];
+}
+const meta = (...parts) => el('p', 'meta soft wrap', ...parts.filter(Boolean).map(p => el('span', '', p)));
 const button = (text, onClick) => { const b = el('button', '', text); b.type = 'button'; b.onclick = onClick; return b; };
 
 // Every widget goes through here: loading, then content, empty or error. One failing never affects another.
@@ -183,40 +229,88 @@ async function fill(id, { load, isEmpty, empty, error, render }) {
   bars.setAttribute('role', 'status');
   bars.setAttribute('aria-label', 'Loading');
   show(bars);
-  let timer;
+  const failed = message => show(el('div', 'error', el('p', '', message), button('Try again', () => fill(id, widgets[id]))));
+  // Stop showing "loading" after ten seconds. If the answer still turns up later, show it.
+  const timer = setTimeout(() => failed(`${error} It’s taking too long.`), LOAD_LIMIT_MS);
   try {
-    const data = await Promise.race([
-      load(),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Took too long')), LOAD_LIMIT_MS); }),
-    ]);
+    const data = await load();
     if (isEmpty(data)) show(el('p', 'soft', empty));
-    else show(...[render(data)].flat());
+    else show(...[render(data)].flat(2));
   } catch (problem) {
     console.warn(id, problem?.code ?? problem?.message);
-    show(el('div', 'error', el('p', '', error), button('Try again', () => fill(id, widgets[id]))));
+    failed(problem?.friendly ?? error);
   } finally {
     clearTimeout(timer);
   }
 }
 fill.runs = {};
 
-// Where the data comes from. The demo uses made-up data; the real page uses connections (added next).
+// Where the data comes from. The demo uses made-up data and never touches a connection.
 const demo = demoData?.(new Date());
 let preview = 'content';
-const source = {
+const demoSource = {
   async get(name) {
-    if (!demo) throw new Error('Not connected yet');
     if (preview === 'loading') return new Promise(() => {});
     if (preview === 'error') throw new Error('Sample error');
-    if (preview === 'empty') return { events: [], threads: [], snapshot: { briefing: { lines: [], emailIds: [] }, weather: null, stocks: { data: [] }, youtube: { data: [] } } }[name];
+    if (preview === 'empty') return { config: demo.config, events: [], threads: [], snapshot: null }[name];
     return demo[name];
   },
+  async saveConfig(next) { demo.config = next; },
 };
-const config = demo?.config ?? { home: { name: '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, clocks: [] };
-const home = config.home.tz;
+
+const MAIL_SEARCH = 'is:unread in:inbox newer_than:2d -category:promotions -category:social';
+const friendly = message => Object.assign(new Error(message), { friendly: message });
+
+async function connector(server, tool, input) {
+  const mcp = await claude.use('mcp');
+  if (!mcp) throw friendly(`${server} isn’t available here. Open this page on claude.ai.`);
+  try {
+    return (await mcp.callTool(server, tool, input)).payload ?? {};
+  } catch (problem) {
+    const reason = {
+      needs_reauth: `${server} needs you to sign in again, in claude.ai Settings, Connectors.`,
+      server_not_connected: `${server} isn’t connected. Check claude.ai Settings, Connectors.`,
+      selection_required: `Choose which ${server} account to use, then try again.`,
+      not_in_manifest: `${server} hasn’t been allowed for this page.`,
+      consent_required: `${server} hasn’t been allowed for this page.`,
+      approval_required: `${server} needs your approval. Try again to be asked.`,
+      blocked_by_policy: `${server} is turned off for this page.`,
+    }[problem?.code];
+    throw reason ? friendly(reason) : problem;
+  }
+}
+async function database() {
+  const db = await claude.use('db');
+  if (!db) throw friendly('Saved data isn’t available here. Open this page on claude.ai.');
+  return db;
+}
+async function readDoc(path) {
+  const snap = await (await database()).doc(path).get();
+  return snap.exists ? structuredClone(snap.data()) : null;
+}
+const liveSource = {
+  async get(name) {
+    if (name === 'config') return readDoc('config/main');
+    if (name === 'snapshot') return readDoc('snapshot/latest');
+    if (name === 'events') {
+      const today = dayKey(new Date(), home);
+      const found = await connector('Google Calendar', 'list_events', {
+        startTime: `${today}T00:00:00`, endTime: `${addDays(today, 2)}T00:00:00`, timeZone: home, orderBy: 'startTime', pageSize: 50,
+      });
+      return found.events ?? [];
+    }
+    const found = await connector('Gmail', 'search_threads', { query: MAIL_SEARCH, pageSize: 25, view: 'THREAD_VIEW_SUMMARY' });
+    return found.threads ?? [];
+  },
+  async saveConfig(next) { await (await database()).doc('config/main').set(next); },
+};
+const source = demo ? demoSource : liveSource;
+
+let config = { home: { name: '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, clocks: [], stocks: [], channels: [] };
+let home = config.home.tz;
 
 async function section(name) {
-  const part = (await source.get('snapshot'))[name];
+  const part = (await source.get('snapshot'))?.[name];
   if (part?.status === 'error') throw new Error(part.message);
   return part;
 }
@@ -224,9 +318,43 @@ const age = part => part.status === 'stale' ? el('p', 'note', `Older data, from 
   : part.message ? el('p', 'note', part.message) : '';
 const whole = n => `${Math.round(n)}°`;
 
+// Today's temperatures, one bar for every two hours, with daylight shaded behind.
+function hourChart(w) {
+  const temps = w.hours.filter((_, hour) => hour % 2 === 0);
+  const low = Math.min(...temps);
+  const range = Math.max(...temps) - low || 1;
+  const now = new Date();
+  const current = w.days[0].date === dayKey(now, home) ? Math.floor(Number(formatClock(now, home, home).time.slice(0, 2)) / 2) : -1;
+  const portion = time => (Number(time.slice(11, 13)) + Number(time.slice(14, 16)) / 60) / 24 * 100;
+  const day = el('div', 'daylight');
+  day.style.left = `${portion(w.sunrise)}%`;
+  day.style.right = `${100 - portion(w.sunset)}%`;
+  const chart = el('div', 'hours', day, ...temps.map((t, i) => {
+    const bar = el('i');
+    bar.style.height = `${18 + ((t - low) / range) * 44}px`;
+    return el('div', `hour ${i === current ? 'now' : ''}`, i === current ? el('b', '', whole(t)) : '', bar,
+      [3, 7, 11].includes(i) ? el('small', '', `${String(i * 2).padStart(2, '0')}:00`) : '');
+  }));
+  chart.setAttribute('role', 'img');
+  chart.setAttribute('aria-label', `Forecast by hour, from ${whole(low)} to ${whole(low + range)}`);
+  return chart;
+}
+function spark(values) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 58 26');
+  svg.setAttribute('aria-hidden', 'true');
+  const points = sparkline(values, 58, 26);
+  if (points) {
+    const line = document.createElementNS(SVG, 'polyline');
+    line.setAttribute('points', points);
+    svg.append(line);
+  }
+  return svg;
+}
+
 const widgets = {
   briefing: {
-    load: async () => (await source.get('snapshot')).briefing.lines,
+    load: async () => (await source.get('snapshot'))?.briefing?.lines ?? [],
     isEmpty: lines => !lines.length,
     empty: 'No briefing yet. It arrives with the next morning update.',
     error: 'Couldn’t load your briefing.',
@@ -238,12 +366,12 @@ const widgets = {
     empty: 'Nothing on today.',
     error: 'Couldn’t load your calendar.',
     render: ({ today, tomorrow }) => [
-      today.length ? rows(today.slice(0, 12).map(e => {
-        const row = el('li', `event ${e.state}`, el('span', 'when small', e.time), link(e.url, e.title, 'wrap'), e.place ? el('span', 'place soft small wrap', e.place) : '');
+      today.length ? el('ul', 'list', ...today.slice(0, 12).map(e => {
+        const row = el('li', `event ${e.state}`, el('span', 'when', e.time), link(e.url, e.title, 'title wrap'), e.place ? el('span', 'place soft wrap', e.place) : '');
         if (e.state === 'now') row.setAttribute('aria-current', 'true');
         return row;
       })) : el('p', 'soft', 'Nothing on today.'),
-      tomorrow ? el('p', 'tomorrow small soft wrap', `Tomorrow starts with ${tomorrow.title}, ${tomorrow.allDay ? 'all day' : tomorrow.time}`) : '',
+      tomorrow ? el('p', 'tomorrow soft wrap', `Tomorrow starts with ${tomorrow.title}, ${tomorrow.allDay ? 'all day' : tomorrow.time}`) : '',
     ],
   },
   email: {
@@ -254,10 +382,11 @@ const widgets = {
     isEmpty: list => !list.length,
     empty: 'No unread mail from the last two days.',
     error: 'Couldn’t load your email.',
-    render: list => rows(list.map(m => el('li', 'mail',
-      el('span', 'clip small', el('span', 'soft', m.from), m.flagged ? el('span', 'tag', ' · Needs a reply') : ''),
-      el('span', 'soft small', m.time),
-      link(m.url, m.subject, 'subject clip')))),
+    render: mails => list(mails.map(m => {
+      const about = meta(m.time, m.from);
+      if (m.flagged) about.append(el('span', 'tag', 'needs a reply'));
+      return el('li', 'mail', link(m.url, m.subject, 'title wrap'), about);
+    })),
   },
   weather: {
     load: () => section('weather'),
@@ -267,16 +396,17 @@ const widgets = {
     render: part => {
       const w = part.data;
       const [today, ...next] = w.days;
-      const sky = describeWeather(w.code);
       return [
-        el('div', 'nowline', icon(sky.icon), el('b', '', whole(w.now)), el('span', 'small', sky.label, el('br'), el('span', 'soft', 'at last update'))),
-        el('p', 'small', `High ${whole(today.max)}, low ${whole(today.min)}, ${today.rainChance ?? '-'}% chance of rain`),
-        el('p', 'small soft', `Sunrise ${w.sunrise.slice(11, 16)}, sunset ${w.sunset.slice(11, 16)}`),
-        rows(next.map(d => {
+        el('div', 'sky', el('p', 'big', describeWeather(w.code).label),
+          el('p', 'soft', `${whole(w.now)}, feels like ${whole(w.feelsLike)}`), el('p', 'soft small', 'at last update')),
+        hourChart(w),
+        el('p', '', `High ${whole(today.max)}, low ${whole(today.min)}, rain ${today.rainChance ?? '-'}%`),
+        el('p', 'soft', `Sun ${w.sunrise.slice(11, 16)} to ${w.sunset.slice(11, 16)}`),
+        el('ul', 'zones', ...next.map(d => {
           const s = describeWeather(d.code);
           const name = new Intl.DateTimeFormat('en-AU', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T00:00:00Z`));
-          return el('li', 'day small', el('span', '', name), icon(s.icon), el('span', 'soft clip', d.rainChance ? `${s.label}, ${d.rainChance}%` : s.label), el('span', '', whole(d.max), el('span', 'soft', ` ${whole(d.min)}`)));
-        })),
+          return el('div', 'day', el('span', '', name), icon(s.icon), el('span', 'soft clip', d.rainChance ? `${d.rainChance}% rain` : s.label), el('span', 'bright', whole(d.max), el('span', 'soft', ` ${whole(d.min)}`)));
+        }).map(row => { const li = el('li'); li.style.display = 'block'; li.append(row); return li; })),
         age(part),
       ];
     },
@@ -284,17 +414,19 @@ const widgets = {
   stocks: {
     load: () => section('stocks'),
     isEmpty: part => !part?.data?.length,
-    empty: 'No stocks chosen yet.',
+    empty: 'No prices yet. They arrive with the next morning update.',
     error: 'Couldn’t load prices.',
     render: part => [
-      rows(part.data.slice(0, 10).map(s => {
+      lines(part.data.slice(0, 10).map(s => {
         const change = formatChange(s.changePct);
         const asOf = new Intl.DateTimeFormat('en-AU', { timeZone: home, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(s.asOf));
+        const tone = s.changePct == null || change === '0.0%' ? 'soft' : s.changePct > 0 ? 'up' : 'down';
         return el('li', 'stock',
-          el('span', 'clip', s.name), el('span', 'right', formatPrice(s.price, s.symbol)),
-          el('span', 'soft small', `as of ${asOf}`),
-          el('span', `right small ${change.startsWith('+') ? 'up' : change.startsWith('-') && change !== '-' ? 'down' : 'soft'}`, change));
+          el('div', '', el('p', 'bright clip', s.name), el('p', 'soft small', asOf)),
+          spark(s.history),
+          el('div', 'right', el('p', tone, change), el('p', 'small', formatPrice(s.price, s.symbol))));
       })),
+      el('p', 'note', 'Times show when each price was taken.'),
       age(part),
     ],
   },
@@ -304,7 +436,7 @@ const widgets = {
     empty: 'No uploads to show. Add channels in Settings.',
     error: 'Couldn’t load uploads.',
     render: part => [
-      rows(part.data.slice(0, 10).map(v => el('li', '', link(v.url, v.title, 'wrap'), el('p', 'soft small', `${v.channel} · ${ageLabel(v.publishedAt, new Date())}`)))),
+      list(part.data.slice(0, 10).map(v => el('li', 'video', link(v.url, v.title, 'title wrap'), meta(ageLabel(v.publishedAt, new Date()), v.channel)))),
       age(part),
     ],
   },
@@ -312,64 +444,38 @@ const widgets = {
 
 function drawClocks() {
   const now = new Date();
-  $('clocks').querySelector('.body').replaceChildren(config.clocks.length ? rows(config.clocks.slice(0, 6).map(c => {
-    const t = formatClock(now, c.tz, home);
-    const gap = t.offset ? `${t.offset.slice(1)} ${t.offset[0] === '+' ? 'ahead' : 'behind'}` : 'Home time';
-    return el('li', 'clock', el('span', 'clip', c.name), el('b', '', t.time), el('span', 'soft small', gap), el('span', 'soft small', t.day));
-  })) : el('p', 'soft', 'No clocks chosen yet.'));
-
-  const [year, month, day] = dayKey(now, home).split('-').map(Number);
-  if (drawClocks.day === day) return;
-  drawClocks.day = day;
   const name = options => new Intl.DateTimeFormat('en-AU', { timeZone: home, ...options }).format(now);
-  $('date').textContent = name({ weekday: 'long', day: 'numeric', month: 'long' });
-  $('month-name').textContent = name({ month: 'long', year: 'numeric' });
-  $('month').querySelector('.body').replaceChildren(el('div', 'month',
-    ...['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => el('span', 'soft', d)),
-    ...monthGrid(year, month).map(d => {
-      const cell = el('span', d === day ? 'today' : '', d ? String(d) : '');
-      if (d === day) cell.setAttribute('aria-current', 'date');
-      return cell;
-    })));
-}
+  // The home clock is shown large, so it is left out of the list below it.
+  const others = config.clocks.filter(c => c.tz !== home).slice(0, 6);
+  $('clocks').querySelector('.body').replaceChildren(
+    el('div', 'pair big', el('span', 'clip', config.home.name || 'Home'), el('span', '', formatClock(now, home, home).time)),
+    el('div', 'pair soft', el('span', '', name({ day: 'numeric', month: 'long' })), el('span', '', name({ weekday: 'long' }))),
+    others.length ? el('ul', 'zones', ...others.map(c => {
+      const t = formatClock(now, c.tz, home);
+      return el('li', '', el('span', 'clip', c.name), el('span', 'soft', t.offset), el('span', 'soft', t.day), el('span', 'bright', t.time));
+    })) : '');
 
-// Tasks (kept in memory for now; the database comes next)
-let tasks = demo?.tasks ?? [];
-function drawTasks() {
-  const list = preview === 'empty' ? [] : sortTasks(tasks);
-  $('tasks').querySelector('.body').replaceChildren(list.length ? rows(list.map(t => {
-    const box = el('input');
-    box.type = 'checkbox'; box.checked = t.done; box.id = `task-${t.id}`;
-    box.onchange = () => {
-      tasks = tasks.map(x => x === t ? { ...t, done: box.checked, doneAt: box.checked ? new Date().toISOString() : null } : x);
-      drawTasks();
-      $(box.id)?.focus();
-    };
-    const label = el('label', 'wrap', t.title);
-    label.htmlFor = box.id;
-    const remove = button('✕', () => {
-      tasks = tasks.filter(x => x !== t);
-      drawTasks();
-      $('new-task').focus();
-      toast('Task deleted', () => { tasks = [...tasks, t]; drawTasks(); });
-    });
-    remove.setAttribute('aria-label', `Delete ${t.title}`);
-    return el('li', `task ${t.done ? 'done' : ''}`, box, label, remove);
-  })) : el('p', 'soft', 'No tasks. Add one above.'));
+  const key = dayKey(now, home);
+  if (drawClocks.key === key) return;
+  drawClocks.key = key;
+  const [year, month, day] = key.split('-').map(Number);
+  $('date').textContent = name({ weekday: 'long', day: 'numeric', month: 'long' });
+  $('month').querySelector('.body').replaceChildren(
+    el('div', 'pair', el('span', 'big', name({ month: 'long' })), meta(`Week ${isoWeek(key)}`, String(year))),
+    el('div', 'month',
+      ...['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(d => el('span', 'head', d)),
+      ...monthGrid(year, month).map(d => {
+        const cell = el('span', d === day ? 'today' : '', d ? String(d) : '');
+        if (d === day) cell.setAttribute('aria-current', 'date');
+        return cell;
+      })));
 }
-$('task-form').onsubmit = event => {
-  event.preventDefault();
-  const title = $('new-task').value.trim();
-  if (!title) return;
-  tasks = [...tasks, { id: crypto.randomUUID(), title, done: false, createdAt: new Date().toISOString(), doneAt: null }];
-  $('new-task').value = '';
-  drawTasks();
-};
 
 function toast(message, undo) {
   const box = $('toast');
   box.firstChild.textContent = message;
-  box.lastChild.onclick = () => { undo(); box.hidden = true; };
+  box.lastChild.hidden = !undo;
+  box.lastChild.onclick = () => { undo?.(); box.hidden = true; };
   box.hidden = false;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => { box.hidden = true; }, 8000);
@@ -379,7 +485,7 @@ function toast(message, undo) {
 function drawCustom() {
   $('custom').replaceChildren(...(demo?.widgets ?? []).map(w => {
     const items = preview === 'empty' ? [] : w.items;
-    const list = items.length ? rows(items.map(item => {
+    const content = items.length ? list(items.map(item => {
       const save = button(item.saved ? 'Saved' : 'Save', () => { item.saved = !item.saved; drawCustom(); });
       save.setAttribute('aria-pressed', String(!!item.saved));
       const dismiss = button('Dismiss', () => {
@@ -388,24 +494,139 @@ function drawCustom() {
         drawCustom();
         toast('Dismissed', () => { w.items.splice(at, 0, item); drawCustom(); });
       });
-      return el('li', 'item', link(item.url, item.title, 'title wrap'), el('span', 'small', item.subtitle),
-        ...(w.kind === 'find' ? [el('span', 'soft small wrap', item.details.join(' · '))] : item.details.map(d => el('span', 'soft small wrap', d))),
-        el('div', 'actions small', save, dismiss));
-    })) : el('p', 'soft', 'Nothing new today.');
-    const panel = el('section', 'panel', el('header', '', el('h2', '', w.name)), list);
-    return panel;
+      return el('li', 'item', link(item.url, item.title, item.url ? 'title wrap' : 'title wrap bright'), el('p', '', item.subtitle),
+        ...(w.kind === 'find' ? [meta(...item.details)] : item.details.map(d => el('p', 'soft wrap', d))),
+        el('div', 'actions', save, dismiss));
+    })) : [el('p', 'soft', 'Nothing new today.')];
+    return el('section', '', el('h2', '', w.name), el('div', 'card', ...content));
   }));
 }
 
-function refresh() {
+async function loadConfig() {
+  try {
+    const saved = await source.get('config');
+    if (saved) { config = saved; home = config.home.tz; }
+    else toast('No settings saved yet. Open Settings to add them.');
+  } catch (problem) {
+    console.warn('config', problem?.code ?? problem?.message);
+    toast('Couldn’t load your settings, so times use this device’s time zone.');
+  }
+}
+
+async function refresh() {
+  refresh.at = Date.now();
+  const button = $('refresh');
+  button.disabled = true;
+  drawClocks();
+  // Settings come first, because "today" depends on the home time zone.
+  if (!demo || preview === 'content') await Promise.race([loadConfig(), new Promise(done => setTimeout(done, LOAD_LIMIT_MS))]);
+  drawClocks.key = null;
+  drawClocks();
+  drawCustom();
   for (const id of Object.keys(widgets)) fill(id, widgets[id]);
-  drawClocks(); drawTasks(); drawCustom();
-  $('city').textContent = config.home.name;
-  source.get('snapshot').then(s => {
-    $('updated').textContent = s.generatedAt ? `Updated ${formatClock(new Date(s.generatedAt), home, home).time}` : 'Not updated yet';
-  }, () => { $('updated').textContent = 'Update time unknown'; });
+  showAge();
+  button.disabled = false;
+}
+async function showAge() {
+  const stale = $('stale');
+  try {
+    const at = (await source.get('snapshot'))?.generatedAt;
+    $('updated').textContent = at ? `Updated ${formatClock(new Date(at), home, home).time}` : 'Not updated yet';
+    stale.hidden = !at || !isStale(at, new Date(), home);
+    if (!stale.hidden) stale.textContent = `This briefing is from ${new Intl.DateTimeFormat('en-AU', { timeZone: home, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(at))}.`;
+  } catch {
+    $('updated').textContent = 'Update time unknown';
+    stale.hidden = true;
+  }
 }
 $('refresh').onclick = refresh;
+// Coming back to a tab left open for a while: load the latest.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - refresh.at > 10 * 60_000) refresh();
+});
+
+// Settings
+const lists = {
+  clocks: { a: ['name', 'City'], b: ['tz', 'Time zone'], add: 'Add clock', max: 6 },
+  stocks: { a: ['symbol', 'Symbol'], b: ['name', 'Name'], add: 'Add stock', max: 10 },
+  channels: { a: ['name', 'Channel name'], b: ['url', 'Link, such as youtube.com/@name'], add: 'Add channel', max: 30 },
+};
+let savedChannels = [];
+
+function editRows(kind, items) {
+  const { a, b, add, max } = lists[kind];
+  const box = el('div');
+  const more = button(add, () => { box.append(row({})); check(); box.lastChild.querySelector('input').focus(); });
+  more.className = 'add';
+  const check = () => { more.disabled = box.children.length >= max; };
+  const field = ([key, label], value) => {
+    const input = el('input');
+    input.dataset.key = key; input.placeholder = label; input.autocomplete = 'off';
+    input.setAttribute('aria-label', label);
+    if (key === 'tz') input.setAttribute('list', 'zones');
+    input.value = value ?? '';
+    return input;
+  };
+  const row = item => {
+    const remove = button('✕', () => { line.remove(); check(); more.focus(); });
+    remove.setAttribute('aria-label', `Remove ${item[a[0]] || 'row'}`);
+    const line = el('div', kind === 'channels' ? 'row wide' : 'row', field(a, item[a[0]]), field(b, item[b[0]]), remove);
+    return line;
+  };
+  box.append(...items.map(row));
+  $(`edit-${kind}`).replaceChildren(box, more);
+  check();
+}
+function readForm() {
+  const values = kind => [...$(`edit-${kind}`).querySelectorAll('.row')]
+    .map(line => Object.fromEntries([...line.querySelectorAll('input')].map(i => [i.dataset.key, i.value])));
+  return {
+    home: { name: $('home-name').value, lat: $('home-lat').value, lon: $('home-lon').value, tz: $('home-tz').value },
+    clocks: values('clocks'), stocks: values('stocks'), channels: values('channels'),
+  };
+}
+function showForm(values) {
+  for (const key of ['name', 'lat', 'lon', 'tz']) $(`home-${key}`).value = values.home[key] ?? '';
+  for (const kind of Object.keys(lists)) editRows(kind, values[kind] ?? []);
+  $('problems').replaceChildren();
+  if (!$('zones').children.length) {
+    $('zones').append(...(Intl.supportedValuesOf?.('timeZone') ?? []).map(z => { const o = el('option'); o.value = z; return o; }));
+  }
+  if (!$('settings-panel').open) $('settings-panel').showModal();
+}
+$('settings').onclick = async () => {
+  // Read the saved copy again first: the morning run may have added channel ids. If that
+  // fails, don't open, because saving from a guess could wipe real settings.
+  $('settings').disabled = true;
+  try {
+    const latest = await source.get('config');
+    savedChannels = latest?.channels ?? [];
+    showForm(latest ?? config);
+  } catch {
+    toast('Couldn’t load your settings. Try again.');
+  } finally {
+    $('settings').disabled = false;
+  }
+};
+$('settings-cancel').onclick = () => $('settings-panel').close();
+$('settings-form').onsubmit = async event => {
+  event.preventDefault();
+  const { config: next, errors } = validateConfig(readForm(), savedChannels);
+  const problems = list => $('problems').replaceChildren(...list.map(e => el('p', 'wrap', e)));
+  problems(errors);
+  if (errors.length) return;
+  $('settings-save').disabled = true;
+  try {
+    await source.saveConfig(next);
+    $('settings-panel').close();
+    toast('Settings saved');
+    refresh();
+  } catch {
+    problems(['Couldn’t save. Nothing you typed is lost, so try again.']);
+  } finally {
+    $('settings-save').disabled = false;
+  }
+};
 
 // Panels move between one column and three, so reading and Tab order always match what you see.
 const wide = matchMedia('(min-width: 1001px)');
@@ -413,7 +634,7 @@ const phoneOrder = [...$('columns').children];
 function arrange() {
   const columns = $('columns');
   if (!wide.matches) { columns.replaceChildren(...phoneOrder); return; }
-  columns.replaceChildren(...[['clocks', 'month', 'tasks'], ['calendar', 'email', 'youtube'], ['weather', 'stocks']]
+  columns.replaceChildren(...[['clocks', 'month', 'youtube'], ['calendar', 'email'], ['weather', 'stocks']]
     .map(ids => el('div', 'column', ...ids.map($$))));
   columns.after($$('custom'));
 }
@@ -430,8 +651,18 @@ if (demo) {
     refresh();
   };
 }
+// If the page is updated while Settings is open, put back what was typed.
+const hot = globalThis.claude?.hot;
+hot?.snapshot(() => ($('settings-panel').open ? { draft: readForm(), savedChannels } : {}));
+hot?.ready(kept => { if (kept.draft) { savedChannels = kept.savedChannels; showForm(kept.draft); } });
+
 refresh();
-setInterval(drawClocks, 1000);
+let shownDay = dayKey(new Date(), home);
+setInterval(() => {
+  drawClocks();
+  const today = dayKey(new Date(), home);
+  if (today !== shownDay) { shownDay = today; refresh(); }
+}, 1000);
 </script>
 </body>
 </html>

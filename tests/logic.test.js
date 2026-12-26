@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   formatClock, monthGrid, isStale, describeWeather,
-  formatChange, formatPrice, sortTasks, safeUrl,
+  formatChange, formatPrice, isoWeek, sparkline, safeUrl,
 } from '../src/logic.js';
 
 const MEL = 'Australia/Melbourne';
@@ -78,16 +78,18 @@ test('formatPrice: 4 decimals for exchange rates, otherwise 2 with commas', () =
   assert.equal(formatPrice(null, '^GSPC'), '-');
 });
 
-test('sortTasks: open oldest first, then done newest first', () => {
-  const tasks = [
-    { title: 'done early', done: true, createdAt: '2026-12-01', doneAt: '2026-12-02' },
-    { title: 'open new', done: false, createdAt: '2026-12-05', doneAt: null },
-    { title: 'done late', done: true, createdAt: '2026-12-01', doneAt: '2026-12-06' },
-    { title: 'open old', done: false, createdAt: '2026-12-03', doneAt: null },
-  ];
-  const before = structuredClone(tasks);
-  assert.deepEqual(sortTasks(tasks).map(t => t.title), ['open old', 'open new', 'done late', 'done early']);
-  assert.deepEqual(tasks, before);
+test('isoWeek: Monday-first weeks, including the turn of the year', () => {
+  assert.equal(isoWeek('2026-12-26'), 52);
+  assert.equal(isoWeek('2027-01-01'), 53);
+  assert.equal(isoWeek('2027-01-04'), 1);
+  assert.equal(isoWeek('2030-01-16'), 3);
+});
+
+test('sparkline: highest at the top, lowest at the bottom, flat in the middle', () => {
+  assert.equal(sparkline([1, 3, 2], 100, 20), '0,20 50,0 100,10');
+  assert.equal(sparkline([5, 5], 100, 20), '0,10 100,10');
+  assert.equal(sparkline([5], 100, 20), null);
+  assert.equal(sparkline(undefined, 100, 20), null);
 });
 
 test('safeUrl: only https links', () => {

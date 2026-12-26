@@ -34,7 +34,8 @@ async function getWeather({ home }, net) {
   url.search = new URLSearchParams({
     latitude: home.lat,
     longitude: home.lon,
-    current: 'temperature_2m,weather_code',
+    current: 'temperature_2m,apparent_temperature,weather_code',
+    hourly: 'temperature_2m',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
     forecast_days: 5,
     timezone: home.tz,
@@ -53,7 +54,7 @@ async function getStocks({ stocks = [] }, previous, net) {
   // One at a time, because asking for many at once can be refused.
   for (const { symbol, name } of stocks) {
     try {
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`;
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`;
       data.push(parseStock(JSON.parse(await getText(url, net)), name));
       fresh++;
     } catch {
