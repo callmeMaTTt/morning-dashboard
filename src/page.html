@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today</title>
+<meta name="claude:search" content="A dark, compact morning dashboard showing one day at a glance: a short written briefing, calendar, email, tasks, weather, markets, video uploads, world clocks and custom widgets, in three columns of small panels.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0c0d10; --panel: #15171c; --line: #262a32; --hover: #1d2027;
+  --ink: #eceef2; --soft: #a3a9b6; --accent: #8fc7ff; --up: #6fd49a; --down: #ff8b8b;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 Figtree, system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-x: clip; }
+main { max-width: 1320px; margin: 0 auto; padding: 20px 16px 32px; display: grid; gap: 14px; }
+h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h2 { font-size: 14px; font-weight: 600; color: var(--soft); }
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; color: var(--soft); }
+button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+button:disabled { opacity: .5; cursor: default; }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrap { overflow-wrap: anywhere; }
+
+/* Layout: one column by default; script moves panels into columns on wide screens. */
+#columns, .column { display: grid; gap: 14px; align-content: start; }
+#custom { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+@media (min-width: 1001px) { #columns { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.panel > header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.rows > li + li { border-top: 1px solid var(--line); }
+.rows > li { padding: 8px 0; }
+.rows > li:last-child { padding-bottom: 0; }
+
+/* Briefing */
+#briefing { padding: 6px 0 8px; }
+h1 { font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; margin-bottom: 12px; }
+#briefing .body { font-size: 16px; max-width: 74ch; display: grid; gap: 4px; }
+#briefing .body p:first-child { font-weight: 600; }
+
+/* Widgets */
+.clock { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 10px; }
+.clock b { font-size: 22px; font-weight: 600; }
+.clock > :nth-child(even) { text-align: right; }
+.month { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 14px; row-gap: 2px; }
+.month span { padding: 4px 0; }
+.month .today { background: var(--accent); color: var(--bg); font-weight: 700; border-radius: 6px; }
+.event { display: grid; grid-template-columns: 112px 1fr; gap: 0 12px; }
+.event .place { grid-column: 2; }
+.event.past { color: var(--soft); }
+.event.now { box-shadow: inset 3px 0 var(--accent); padding-left: 12px !important; margin-left: -16px; padding-left: 16px !important; }
+.event.now .when { color: var(--accent); font-weight: 600; }
+.tomorrow { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+.mail { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
+.mail .subject { grid-column: 1 / -1; }
+.tag { color: var(--accent); font-weight: 600; }
+.task { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 4px 0 !important; }
+.task label { padding: 6px 0; cursor: pointer; }
+.task input { width: 18px; height: 18px; margin: 8px 0 0; accent-color: var(--accent); }
+.task.done label { color: var(--soft); text-decoration: line-through; }
+#task-form { display: flex; gap: 6px; margin-bottom: 6px; }
+input[type=text] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 16px; }
+.nowline { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.nowline b { font-size: 34px; line-height: 1; font-weight: 600; }
+svg.icon { width: 22px; height: 22px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.nowline svg { width: 38px; height: 38px; }
+.day { display: grid; grid-template-columns: 40px 24px 1fr auto; gap: 10px; align-items: center; }
+.stock { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
+.stock .right { text-align: right; }
+.up { color: var(--up); } .down { color: var(--down); }
+.item { display: grid; gap: 2px; }
+.item .title { font-weight: 600; }
+.item .actions { display: flex; gap: 2px; margin-left: -8px; }
+.item [aria-pressed=true] { color: var(--accent); }
+
+/* States */
+.loading i { display: block; height: 14px; border-radius: 4px; background: var(--hover); margin: 10px 0; }
+.loading i:nth-child(2) { width: 80%; } .loading i:nth-child(3) { width: 55%; }
+@media (prefers-reduced-motion: no-preference) { .loading i { animation: pulse 1.4s ease-in-out infinite alternate; } @keyframes pulse { to { opacity: .45; } } }
+.error button { color: var(--accent); margin-left: -8px; }
+.note { color: var(--soft); font-size: 14px; margin-top: 8px; }
+
+footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; color: var(--soft); }
+footer span { margin-right: auto; }
+#sample { background: var(--hover); border-radius: 10px; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+#sample span { margin-right: auto; }
+#sample [aria-pressed=true] { color: var(--accent); font-weight: 600; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 8px; padding: 6px 8px 6px 16px; display: flex; gap: 8px; align-items: center; max-width: calc(100vw - 32px); }
+#toast button { color: var(--bg); font-weight: 700; text-decoration: underline; }
+#toast button:hover { background: none; color: var(--bg); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 19a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 9.6 4.7 4.7 0 0 1 17.500 19z"/></symbol>
+  <symbol id="i-part-cloud" viewBox="0 0 24 24"><path d="M8 2v1.500M2.500 8H4M4.100 4.100l1 1M12 4.100l-1 1M5.200 9.800A3.500 3.500 0 1 1 11 6.500"/><path d="M9 20a3.700 3.700 0 0 1-.3-7.400A5 5 0 0 1 18.200 12 4 4 0 0 1 18 20z"/></symbol>
+  <symbol id="i-fog" viewBox="0 0 24 24"><path d="M4 8h16M2 12h16M6 16h16M4 20h11"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 15a4.300 4.300 0 0 1-.4-8.600A6 6 0 0 1 18 6 4.500 4.500 0 0 1 17.500 15zM8 18l-1 3M12.500 18l-1 3M17 18l-1 3"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500"/></symbol>
+  <symbol id="i-storm" viewBox="0 0 24 24"><path d="M7 14a4.300 4.300 0 0 1-.4-8.600A6 6 0 0 1 18 5a4.500 4.500 0 0 1-.5 9M13 11l-3.500 5h4L11 21.500"/></symbol>
+  <symbol id="i-unknown" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17v.1"/></symbol>
+</svg>
+
+<main>
+  <div id="sample" class="small" hidden>
+    <span>Sample data. Everything here is made up.</span>
+    <button data-preview="content" aria-pressed="true">Normal</button>
+    <button data-preview="loading" aria-pressed="false">Loading</button>
+    <button data-preview="empty" aria-pressed="false">Empty</button>
+    <button data-preview="error" aria-pressed="false">Errors</button>
+  </div>
+  <section id="briefing" aria-labelledby="date"><h1 id="date">Today</h1><div class="body" aria-live="polite"></div></section>
+  <!-- In phone order. On wide screens the script moves panels into columns. -->
+  <div id="columns">
+    <section class="panel" id="calendar"><header><h2>Today’s calendar</h2></header><div class="body"></div></section>
+    <section class="panel" id="tasks"><header><h2>Tasks</h2></header>
+      <form id="task-form"><input type="text" id="new-task" maxlength="200" placeholder="Add a task" aria-label="Add a task" autocomplete="off"><button>Add</button></form>
+      <div class="body"></div></section>
+    <section class="panel" id="email"><header><h2>Emails needing you</h2></header><div class="body"></div></section>
+    <div id="custom"></div>
+    <section class="panel" id="weather"><header><h2>Weather</h2><span class="small soft" id="city"></span></header><div class="body"></div></section>
+    <section class="panel" id="clocks"><header><h2>Clocks</h2></header><div class="body"></div></section>
+    <section class="panel" id="stocks"><header><h2>Markets</h2></header><div class="body"></div></section>
+    <section class="panel" id="youtube"><header><h2>YouTube uploads</h2></header><div class="body"></div></section>
+    <section class="panel" id="month"><header><h2 id="month-name">Month</h2></header><div class="body"></div></section>
+  </div>
+  <footer class="small"><span id="updated">Not updated yet</span>
+    <button id="refresh">Refresh</button>
+    <button id="settings" disabled title="Not built yet">Settings</button>
+    <button id="add-widget" disabled title="Not built yet">Add widget</button>
+  </footer>
+</main>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+
+<script type="module">
+/* BUILD:LOGIC */
+/* BUILD:DEMO */
+
+const LOAD_LIMIT_MS = 10_000;
+const $ = id => document.getElementById(id);
+
+// Builds an element. Children are always added as text, never as HTML.
+function el(tag, className = '', ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children.filter(c => c !== null && c !== undefined && c !== ''));
+  return node;
+}
+function link(url, text, className) {
+  const safe = safeUrl(url);
+  const node = el(safe ? 'a' : 'span', className, text);
+  if (safe) { node.href = safe; node.target = '_blank'; node.rel = 'noopener noreferrer'; }
+  return node;
+}
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+const rows = nodes => el('ul', 'rows', ...nodes);
+const button = (text, onClick) => { const b = el('button', '', text); b.type = 'button'; b.onclick = onClick; return b; };
+
+// Every widget goes through here: loading, then content, empty or error. One failing never affects another.
+async function fill(id, { load, isEmpty, empty, error, render }) {
+  const body = $(id).querySelector('.body');
+  const run = (fill.runs[id] = (fill.runs[id] ?? 0) + 1); // a newer refresh wins
+  const show = (...nodes) => { if (fill.runs[id] === run) body.replaceChildren(...nodes); };
+  const bars = el('div', 'loading', el('i'), el('i'), el('i'));
+  bars.setAttribute('role', 'status');
+  bars.setAttribute('aria-label', 'Loading');
+  show(bars);
+  let timer;
+  try {
+    const data = await Promise.race([
+      load(),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Took too long')), LOAD_LIMIT_MS); }),
+    ]);
+    if (isEmpty(data)) show(el('p', 'soft', empty));
+    else show(...[render(data)].flat());
+  } catch (problem) {
+    console.warn(id, problem?.code ?? problem?.message);
+    show(el('div', 'error', el('p', '', error), button('Try again', () => fill(id, widgets[id]))));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+fill.runs = {};
+
+// Where the data comes from. The demo uses made-up data; the real page uses connections (added next).
+const demo = demoData?.(new Date());
+let preview = 'content';
+const source = {
+  async get(name) {
+    if (!demo) throw new Error('Not connected yet');
+    if (preview === 'loading') return new Promise(() => {});
+    if (preview === 'error') throw new Error('Sample error');
+    if (preview === 'empty') return { events: [], threads: [], snapshot: { briefing: { lines: [], emailIds: [] }, weather: null, stocks: { data: [] }, youtube: { data: [] } } }[name];
+    return demo[name];
+  },
+};
+const config = demo?.config ?? { home: { name: '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, clocks: [] };
+const home = config.home.tz;
+
+async function section(name) {
+  const part = (await source.get('snapshot'))[name];
+  if (part?.status === 'error') throw new Error(part.message);
+  return part;
+}
+const age = part => part.status === 'stale' ? el('p', 'note', `Older data, from ${ageLabel(part.fetchedAt, new Date())}`)
+  : part.message ? el('p', 'note', part.message) : '';
+const whole = n => `${Math.round(n)}°`;
+
+const widgets = {
+  briefing: {
+    load: async () => (await source.get('snapshot')).briefing.lines,
+    isEmpty: lines => !lines.length,
+    empty: 'No briefing yet. It arrives with the next morning update.',
+    error: 'Couldn’t load your briefing.',
+    render: lines => lines.map(line => el('p', '', line)),
+  },
+  calendar: {
+    load: async () => agenda(await source.get('events'), new Date(), home),
+    isEmpty: day => !day.today.length && !day.tomorrow,
+    empty: 'Nothing on today.',
+    error: 'Couldn’t load your calendar.',
+    render: ({ today, tomorrow }) => [
+      today.length ? rows(today.slice(0, 12).map(e => {
+        const row = el('li', `event ${e.state}`, el('span', 'when small', e.time), link(e.url, e.title, 'wrap'), e.place ? el('span', 'place soft small wrap', e.place) : '');
+        if (e.state === 'now') row.setAttribute('aria-current', 'true');
+        return row;
+      })) : el('p', 'soft', 'Nothing on today.'),
+      tomorrow ? el('p', 'tomorrow small soft wrap', `Tomorrow starts with ${tomorrow.title}, ${tomorrow.allDay ? 'all day' : tomorrow.time}`) : '',
+    ],
+  },
+  email: {
+    load: async () => {
+      const [threads, snapshot] = await Promise.all([source.get('threads'), source.get('snapshot').catch(() => null)]);
+      return mailRows(threads, snapshot?.briefing?.emailIds ?? [], new Date(), home);
+    },
+    isEmpty: list => !list.length,
+    empty: 'No unread mail from the last two days.',
+    error: 'Couldn’t load your email.',
+    render: list => rows(list.map(m => el('li', 'mail',
+      el('span', 'clip small', el('span', 'soft', m.from), m.flagged ? el('span', 'tag', ' · Needs a reply') : ''),
+      el('span', 'soft small', m.time),
+      link(m.url, m.subject, 'subject clip')))),
+  },
+  weather: {
+    load: () => section('weather'),
+    isEmpty: part => !part?.data,
+    empty: 'No weather yet. It arrives with the next morning update.',
+    error: 'Couldn’t load the weather.',
+    render: part => {
+      const w = part.data;
+      const [today, ...next] = w.days;
+      const sky = describeWeather(w.code);
+      return [
+        el('div', 'nowline', icon(sky.icon), el('b', '', whole(w.now)), el('span', 'small', sky.label, el('br'), el('span', 'soft', 'at last update'))),
+        el('p', 'small', `High ${whole(today.max)}, low ${whole(today.min)}, ${today.rainChance ?? '-'}% chance of rain`),
+        el('p', 'small soft', `Sunrise ${w.sunrise.slice(11, 16)}, sunset ${w.sunset.slice(11, 16)}`),
+        rows(next.map(d => {
+          const s = describeWeather(d.code);
+          const name = new Intl.DateTimeFormat('en-AU', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T00:00:00Z`));
+          return el('li', 'day small', el('span', '', name), icon(s.icon), el('span', 'soft clip', d.rainChance ? `${s.label}, ${d.rainChance}%` : s.label), el('span', '', whole(d.max), el('span', 'soft', ` ${whole(d.min)}`)));
+        })),
+        age(part),
+      ];
+    },
+  },
+  stocks: {
+    load: () => section('stocks'),
+    isEmpty: part => !part?.data?.length,
+    empty: 'No stocks chosen yet.',
+    error: 'Couldn’t load prices.',
+    render: part => [
+      rows(part.data.slice(0, 10).map(s => {
+        const change = formatChange(s.changePct);
+        const asOf = new Intl.DateTimeFormat('en-AU', { timeZone: home, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(s.asOf));
+        return el('li', 'stock',
+          el('span', 'clip', s.name), el('span', 'right', formatPrice(s.price, s.symbol)),
+          el('span', 'soft small', `as of ${asOf}`),
+          el('span', `right small ${change.startsWith('+') ? 'up' : change.startsWith('-') && change !== '-' ? 'down' : 'soft'}`, change));
+      })),
+      age(part),
+    ],
+  },
+  youtube: {
+    load: () => section('youtube'),
+    isEmpty: part => !part?.data?.length,
+    empty: 'No uploads to show. Add channels in Settings.',
+    error: 'Couldn’t load uploads.',
+    render: part => [
+      rows(part.data.slice(0, 10).map(v => el('li', '', link(v.url, v.title, 'wrap'), el('p', 'soft small', `${v.channel} · ${ageLabel(v.publishedAt, new Date())}`)))),
+      age(part),
+    ],
+  },
+};
+
+function drawClocks() {
+  const now = new Date();
+  $('clocks').querySelector('.body').replaceChildren(config.clocks.length ? rows(config.clocks.slice(0, 6).map(c => {
+    const t = formatClock(now, c.tz, home);
+    const gap = t.offset ? `${t.offset.slice(1)} ${t.offset[0] === '+' ? 'ahead' : 'behind'}` : 'Home time';
+    return el('li', 'clock', el('span', 'clip', c.name), el('b', '', t.time), el('span', 'soft small', gap), el('span', 'soft small', t.day));
+  })) : el('p', 'soft', 'No clocks chosen yet.'));
+
+  const [year, month, day] = dayKey(now, home).split('-').map(Number);
+  if (drawClocks.day === day) return;
+  drawClocks.day = day;
+  const name = options => new Intl.DateTimeFormat('en-AU', { timeZone: home, ...options }).format(now);
+  $('date').textContent = name({ weekday: 'long', day: 'numeric', month: 'long' });
+  $('month-name').textContent = name({ month: 'long', year: 'numeric' });
+  $('month').querySelector('.body').replaceChildren(el('div', 'month',
+    ...['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => el('span', 'soft', d)),
+    ...monthGrid(year, month).map(d => {
+      const cell = el('span', d === day ? 'today' : '', d ? String(d) : '');
+      if (d === day) cell.setAttribute('aria-current', 'date');
+      return cell;
+    })));
+}
+
+// Tasks (kept in memory for now; the database comes next)
+let tasks = demo?.tasks ?? [];
+function drawTasks() {
+  const list = preview === 'empty' ? [] : sortTasks(tasks);
+  $('tasks').querySelector('.body').replaceChildren(list.length ? rows(list.map(t => {
+    const box = el('input');
+    box.type = 'checkbox'; box.checked = t.done; box.id = `task-${t.id}`;
+    box.onchange = () => {
+      tasks = tasks.map(x => x === t ? { ...t, done: box.checked, doneAt: box.checked ? new Date().toISOString() : null } : x);
+      drawTasks();
+      $(box.id)?.focus();
+    };
+    const label = el('label', 'wrap', t.title);
+    label.htmlFor = box.id;
+    const remove = button('✕', () => {
+      tasks = tasks.filter(x => x !== t);
+      drawTasks();
+      $('new-task').focus();
+      toast('Task deleted', () => { tasks = [...tasks, t]; drawTasks(); });
+    });
+    remove.setAttribute('aria-label', `Delete ${t.title}`);
+    return el('li', `task ${t.done ? 'done' : ''}`, box, label, remove);
+  })) : el('p', 'soft', 'No tasks. Add one above.'));
+}
+$('task-form').onsubmit = event => {
+  event.preventDefault();
+  const title = $('new-task').value.trim();
+  if (!title) return;
+  tasks = [...tasks, { id: crypto.randomUUID(), title, done: false, createdAt: new Date().toISOString(), doneAt: null }];
+  $('new-task').value = '';
+  drawTasks();
+};
+
+function toast(message, undo) {
+  const box = $('toast');
+  box.firstChild.textContent = message;
+  box.lastChild.onclick = () => { undo(); box.hidden = true; };
+  box.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { box.hidden = true; }, 8000);
+}
+
+// Custom widgets
+function drawCustom() {
+  $('custom').replaceChildren(...(demo?.widgets ?? []).map(w => {
+    const items = preview === 'empty' ? [] : w.items;
+    const list = items.length ? rows(items.map(item => {
+      const save = button(item.saved ? 'Saved' : 'Save', () => { item.saved = !item.saved; drawCustom(); });
+      save.setAttribute('aria-pressed', String(!!item.saved));
+      const dismiss = button('Dismiss', () => {
+        const at = w.items.indexOf(item);
+        w.items.splice(at, 1);
+        drawCustom();
+        toast('Dismissed', () => { w.items.splice(at, 0, item); drawCustom(); });
+      });
+      return el('li', 'item', link(item.url, item.title, 'title wrap'), el('span', 'small', item.subtitle),
+        ...(w.kind === 'find' ? [el('span', 'soft small wrap', item.details.join(' · '))] : item.details.map(d => el('span', 'soft small wrap', d))),
+        el('div', 'actions small', save, dismiss));
+    })) : el('p', 'soft', 'Nothing new today.');
+    const panel = el('section', 'panel', el('header', '', el('h2', '', w.name)), list);
+    return panel;
+  }));
+}
+
+function refresh() {
+  for (const id of Object.keys(widgets)) fill(id, widgets[id]);
+  drawClocks(); drawTasks(); drawCustom();
+  $('city').textContent = config.home.name;
+  source.get('snapshot').then(s => {
+    $('updated').textContent = s.generatedAt ? `Updated ${formatClock(new Date(s.generatedAt), home, home).time}` : 'Not updated yet';
+  }, () => { $('updated').textContent = 'Update time unknown'; });
+}
+$('refresh').onclick = refresh;
+
+// Panels move between one column and three, so reading and Tab order always match what you see.
+const wide = matchMedia('(min-width: 1001px)');
+const phoneOrder = [...$('columns').children];
+function arrange() {
+  const columns = $('columns');
+  if (!wide.matches) { columns.replaceChildren(...phoneOrder); return; }
+  columns.replaceChildren(...[['clocks', 'month', 'tasks'], ['calendar', 'email', 'youtube'], ['weather', 'stocks']]
+    .map(ids => el('div', 'column', ...ids.map($$))));
+  columns.after($$('custom'));
+}
+const panels = Object.fromEntries(phoneOrder.map(p => [p.id, p]));
+const $$ = id => panels[id];
+wide.onchange = arrange;
+arrange();
+
+if (demo) {
+  $('sample').hidden = false;
+  for (const b of document.querySelectorAll('[data-preview]')) b.onclick = () => {
+    preview = b.dataset.preview;
+    document.querySelectorAll('[data-preview]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    refresh();
+  };
+}
+refresh();
+setInterval(drawClocks, 1000);
+</script>
+</body>
+</html>
