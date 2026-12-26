@@ -40,7 +40,11 @@ button:disabled { opacity: .55; cursor: default; }
 /* Layout: one column by default; script moves widgets into columns on wide screens. */
 #columns, .column { display: grid; gap: 26px; align-content: start; }
 #custom { display: grid; gap: 26px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
-@media (min-width: 1001px) { #columns { grid-template-columns: minmax(0, 300px) minmax(0, 1fr) minmax(0, 300px); } }
+@media (min-width: 1001px) {
+  /* Fit more on a computer screen. Phones keep the full size. */
+  main { zoom: .86; max-width: 1860px; }
+  #columns { grid-template-columns: minmax(0, 300px) minmax(0, 1fr) minmax(0, 300px); }
+}
 h2 { font-size: 14px; text-transform: uppercase; color: var(--soft); padding: 0 18px; margin-bottom: 9px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 15px 17px; }
 .list { display: grid; gap: 14px; }
@@ -86,6 +90,16 @@ svg.icon { width: 18px; height: 18px; stroke: var(--soft); fill: none; stroke-wi
 #custom h2 .edit { margin-left: auto; text-transform: none; }
 .item .actions { display: flex; gap: 4px; margin-left: -10px; }
 .item [aria-pressed=true] { color: var(--accent); }
+
+@media (min-width: 1001px) {
+  .item { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; }
+  .item > * { grid-column: 1; }
+  .item .actions { grid-column: 2; grid-row: 1 / span 2; align-self: start; margin: -6px -10px 0 0; }
+  .item > .meta, .item > .soft { grid-column: 1 / -1; }
+  .month .head, .hour small { font-size: 12px; }
+  .event { grid-template-columns: 18ch 1fr; }
+  #bar h1 { border-bottom-width: 3px; }
+}
 
 /* Settings */
 dialog { width: min(680px, calc(100vw - 20px)); max-height: calc(100dvh - 40px); overflow-y: auto; background: var(--card); color: var(--ink); border: 1px solid hsl(240 8% 26%); border-radius: 5px; padding: 20px; }
@@ -610,7 +624,7 @@ function widgetSection(w) {
     };
     const items = tab === 'saved' ? view.saved : w.paused ? [] : view.fresh;
     const note = tab === 'saved' ? (items.length ? null : 'Nothing saved yet.') : w.paused ? 'Paused. Choose Edit to start it again.' : view.note;
-    card.replaceChildren(...(note ? [el('p', items.length ? 'soft wrap small' : 'soft wrap', note)] : []), ...(items.length ? list(items.map(row), 8) : []));
+    card.replaceChildren(...(note ? [el('p', items.length ? 'soft wrap small' : 'soft wrap', note)] : []), ...(items.length ? list(items.map(row)) : []));
   };
 
   const load = async () => {
@@ -828,14 +842,14 @@ $('settings-form').onsubmit = async event => {
 // Panels move between one column and three, so reading and Tab order always match what you see.
 const wide = matchMedia('(min-width: 1001px)');
 const phoneOrder = [...$('columns').children];
+const briefing = $('briefing');
 function arrange() {
   const columns = $('columns');
-  if (!wide.matches) { columns.replaceChildren(...phoneOrder); return; }
-  columns.replaceChildren(...[['clocks', 'month', 'youtube'], ['calendar', 'email'], ['weather', 'stocks']]
+  if (!wide.matches) { columns.before(briefing); columns.replaceChildren(...phoneOrder); return; }
+  columns.replaceChildren(...[['clocks', 'month', 'youtube'], ['calendar', 'email', 'custom'], ['weather', 'stocks']]
     .map(ids => el('div', 'column', ...ids.map($$))));
-  columns.after($$('custom'));
+  columns.children[1].prepend(briefing);
 }
-
 
 wide.onchange = arrange;
 arrange();
