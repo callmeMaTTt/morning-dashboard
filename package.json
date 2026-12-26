@@ -1,0 +1,15 @@
+{
+  "name": "morning-dashboard",
+  "version": "0.1.0",
+  "description": "A private morning dashboard built with Claude: bring your own Claude.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/build.mjs"
+  }
+}
