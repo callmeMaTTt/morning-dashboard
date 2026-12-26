@@ -25,9 +25,10 @@ This run fills in the custom widgets on one person's private dashboard. **It has
 
 4. **Look for items**, by kind.
 
-   **`find`:** use at most 10 web searches and open at most 15 pages.
+   **`find`:** use at most 10 web searches and read at most 15 pages. A page that blocks you doesn't count, but don't try more than 30 in all.
    - Search in several ways: different words, places and types of source.
    - **Open every item's own page before you include it.** Leave it out if it can't be opened, is closed or out of date, or doesn't clearly match the description.
+   - Big job boards often block automated reading. Company career pages and the hiring sites they use are more likely to open, so search for those too.
    - Prefer the original source, such as the company's own listing, over a copy.
    - "New" means the owner hasn't been shown it. Only say when something was posted if its page gives the date.
    - Record more than `maxItems` if you find them, best first, because some may have been shown before.
@@ -44,10 +45,10 @@ This run fills in the custom widgets on one person's private dashboard. **It has
    - For `ideas`, `url` is `null` (unless you link to a source), and `subtitle` is a short summary such as the length.
    - `details` holds 1 to 6 short facts the description asks for, most useful first. `postedAt` and `closesAt` are dates, or `null` if the page doesn't say. If there's a closing date, include it in `details` too, such as "Closes 14 January".
 
-5. **Drop anything already shown.** Empty `dist/run/new` first if it exists, then:
+5. **Drop anything already shown.** Start with an empty `dist/run/new`:
 
    ```
-   mkdir -p dist/run/new
+   rm -rf dist/run/new && mkdir -p dist/run/new
    node scripts/widget-items.mjs --widget <widget id> --kind <kind> --max <maxItems> --run-at <run time> --found dist/run/found.local.json --seen dist/run/seen-1.local.json --out dist/run/new
    ```
 
