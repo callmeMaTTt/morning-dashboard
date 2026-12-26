@@ -80,6 +80,10 @@ svg.icon { width: 18px; height: 18px; stroke: var(--soft); fill: none; stroke-wi
 .stock .right { text-align: right; }
 .stock svg { width: 58px; height: 26px; fill: none; stroke: hsl(240 8% 50%); stroke-width: 1.5; stroke-linejoin: round; overflow: visible; }
 .up { color: var(--accent); } .down { color: var(--down); }
+#custom h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+#custom h2 button { text-transform: uppercase; padding: 4px 0; }
+#custom h2 [aria-pressed=true] { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 6px; }
+#custom h2 .edit { margin-left: auto; text-transform: none; }
 .item .actions { display: flex; gap: 4px; margin-left: -10px; }
 .item [aria-pressed=true] { color: var(--accent); }
 
@@ -88,13 +92,16 @@ dialog { width: min(680px, calc(100vw - 20px)); max-height: calc(100dvh - 40px);
 dialog::backdrop { background: hsl(240 8% 4% / .75); }
 dialog h2 { padding: 0; margin: 22px 0 8px; }
 dialog h2:first-child { margin-top: 0; }
-input { font: inherit; font-size: 16px; width: 100%; color: var(--bright); background: var(--bg); border: 1px solid hsl(240 8% 26%); border-radius: 5px; padding: 7px 10px; }
+input, select, textarea { font: inherit; font-size: 16px; width: 100%; color: var(--bright); background: var(--bg); border: 1px solid hsl(240 8% 26%); border-radius: 5px; padding: 7px 10px; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+textarea { min-height: 130px; resize: vertical; }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); margin: 0 8px 0 0; vertical-align: -3px; }
+.fields .full { grid-column: 1 / -1; }
 .fields label { color: var(--soft); font-size: 13px; }
 .row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 8px; }
 .row.wide { grid-template-columns: 2fr 3fr auto; }
 .add { color: var(--accent); margin-left: -10px; }
-#problems { color: var(--down); margin-top: 14px; display: grid; gap: 4px; }
+#problems, #widget-problems { color: var(--down); margin-top: 14px; display: grid; gap: 4px; }
 .buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; }
 .primary { background: var(--accent); color: var(--bg); }
 .primary:hover:not(:disabled) { color: var(--bg); filter: brightness(1.1); }
@@ -142,7 +149,7 @@ input { font: inherit; font-size: 16px; width: 100%; color: var(--bright); backg
     <div class="actions"><span id="updated" class="soft">Not updated yet</span>
       <button id="refresh">Refresh</button>
       <button id="settings">Settings</button>
-      <button id="add-widget" disabled title="Not built yet">Add widget</button></div>
+      <button id="add-widget">Add widget</button></div>
   </header>
   <section id="briefing"><h2>Briefing</h2><p id="stale" class="note" hidden></p><div class="card body" aria-live="polite"></div></section>
   <!-- In phone order. On wide screens the script moves widgets into columns. -->
@@ -169,6 +176,20 @@ input { font: inherit; font-size: 16px; width: 100%; color: var(--bright); backg
   <div class="buttons"><button type="button" id="settings-cancel">Cancel</button><button class="primary" id="settings-save">Save</button></div>
   <datalist id="zones"></datalist>
 </form></dialog>
+<dialog id="widget-panel" aria-labelledby="widget-heading"><form id="widget-form" novalidate>
+  <h2 id="widget-heading">Add widget</h2>
+  <div class="fields">
+    <label>Name<input id="widget-name" maxlength="40" autocomplete="off"></label>
+    <label>Items a day, at most<input id="widget-max" type="number" min="1" max="10"></label>
+    <label class="full">Kind<select id="widget-kind"><option value="find">Find: search the public web for real things, with links</option><option value="ideas">Ideas: Claude writes something new</option></select></label>
+    <label class="full">What do you want? <span id="widget-count"></span><textarea id="widget-request" maxlength="600"></textarea></label>
+    <label class="full"><input id="widget-paused" type="checkbox">Paused</label>
+  </div>
+  <p class="note">Don’t include personal details. This text guides web searches. Changes show after the next morning update.</p>
+  <div id="widget-problems" role="alert"></div>
+  <div id="widget-manage" class="buttons"><button type="button" id="widget-up">Move earlier</button><button type="button" id="widget-down">Move later</button><button type="button" id="widget-delete">Delete</button></div>
+  <div class="buttons"><button type="button" id="widget-cancel">Cancel</button><button class="primary" id="widget-save">Save</button></div>
+</form></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 
 <script type="module">
@@ -177,6 +198,9 @@ input { font: inherit; font-size: 16px; width: 100%; color: var(--bright); backg
 
 const LOAD_LIMIT_MS = 10_000;
 const $ = id => document.getElementById(id);
+// Kept by id, because panels are moved around when the window changes size.
+const panels = Object.fromEntries([...$('columns').children].map(p => [p.id, p]));
+const $$ = id => panels[id];
 
 // Builds an element. Children are always added as text, never as HTML.
 function el(tag, className = '', ...children) {
@@ -256,6 +280,14 @@ const demoSource = {
     return demo[name];
   },
   async saveConfig(next) { demo.config = next; },
+  async widgets() { await this.get(''); return demo.widgets; },
+  async widgetData(id) {
+    if (preview === 'empty') return { run: { status: 'ok', runAt: new Date().toISOString(), newCount: 0 }, items: [] };
+    return demo.widgetData[id] ?? { run: null, items: [] };
+  },
+  async saveWidget(id, data) { demo.widgets = [...demo.widgets.filter(w => w.id !== id), { id, ...data }]; },
+  async deleteWidget(id) { demo.widgets = demo.widgets.filter(w => w.id !== id); },
+  async react() {},
 };
 
 const MAIL_SEARCH = 'is:unread in:inbox newer_than:2d -category:promotions -category:social';
@@ -303,6 +335,30 @@ const liveSource = {
     return found.threads ?? [];
   },
   async saveConfig(next) { await (await database()).doc('config/main').set(next); },
+  async widgets() {
+    return (await (await database()).collection('widgets').get()).docs.map(d => ({ id: d.id, ...structuredClone(d.data()) }));
+  },
+  async widgetData(id) {
+    const db = await database();
+    const mine = db.collection('widgetItems').where('widgetId', '==', id);
+    // The newest items cover the latest run. Saved ones can be older, so they are asked for separately.
+    const [run, recent, saved] = await Promise.all([
+      db.doc(`widgetRuns/${id}`).get(),
+      mine.orderBy('firstSeenAt', 'desc').limit(40).get(),
+      mine.where('reaction', '==', 'saved').get(),
+    ]);
+    const items = new Map([...recent.docs, ...saved.docs].map(d => [d.id, { id: d.id, ...structuredClone(d.data()) }]));
+    return { run: run.exists ? run.data() : null, items: [...items.values()] };
+  },
+  async saveWidget(id, data) { await (await database()).doc(`widgets/${id}`).set(data); },
+  async deleteWidget(id) {
+    const db = await database();
+    await db.doc(`widgets/${id}`).delete();
+    await db.doc(`widgetRuns/${id}`).delete();
+  },
+  async react(id, reaction) {
+    await (await database()).doc(`widgetItems/${id}`).update({ reaction, reactedAt: reaction ? new Date().toISOString() : null });
+  },
 };
 const source = demo ? demoSource : liveSource;
 
@@ -481,26 +537,167 @@ function toast(message, undo) {
   toast.timer = setTimeout(() => { box.hidden = true; }, 8000);
 }
 
-// Custom widgets
-function drawCustom() {
-  $('custom').replaceChildren(...(demo?.widgets ?? []).map(w => {
-    const items = preview === 'empty' ? [] : w.items;
-    const content = items.length ? list(items.map(item => {
-      const save = button(item.saved ? 'Saved' : 'Save', () => { item.saved = !item.saved; drawCustom(); });
-      save.setAttribute('aria-pressed', String(!!item.saved));
-      const dismiss = button('Dismiss', () => {
-        const at = w.items.indexOf(item);
-        w.items.splice(at, 1);
-        drawCustom();
-        toast('Dismissed', () => { w.items.splice(at, 0, item); drawCustom(); });
-      });
-      return el('li', 'item', link(item.url, item.title, item.url ? 'title wrap' : 'title wrap bright'), el('p', '', item.subtitle),
-        ...(w.kind === 'find' ? [meta(...item.details)] : item.details.map(d => el('p', 'soft wrap', d))),
-        el('div', 'actions', save, dismiss));
-    })) : [el('p', 'soft', 'Nothing new today.')];
-    return el('section', '', el('h2', '', w.name), el('div', 'card', ...content));
-  }));
+// Custom widgets. Each loads by itself, so one failing doesn't affect the others.
+let customWidgets = [];
+const openTab = {}; // widget id -> 'new' or 'saved'
+
+async function drawCustom() {
+  const box = $$('custom');
+  const run = (drawCustom.run = (drawCustom.run ?? 0) + 1);
+  const failed = () => box.replaceChildren(el('section', '', el('h2', '', 'Your widgets'),
+    el('div', 'card error', el('p', '', 'Couldn’t load your widgets.'), button('Try again', drawCustom))));
+  const timer = setTimeout(failed, LOAD_LIMIT_MS);
+  try {
+    const found = await source.widgets();
+    if (run !== drawCustom.run) return;
+    customWidgets = found.sort((a, b) => a.order - b.order);
+    box.replaceChildren(...customWidgets.map(widgetSection));
+  } catch (problem) {
+    console.warn('widgets', problem?.code ?? problem?.message);
+    if (run === drawCustom.run) failed();
+  } finally {
+    clearTimeout(timer);
+  }
 }
+
+function widgetSection(w) {
+  const head = el('h2');
+  const card = el('div', 'card');
+  const node = el('section', '', head, card);
+  const edit = button('Edit', () => showWidgetForm(w, w));
+  edit.className = 'edit';
+  edit.setAttribute('aria-label', `Edit ${w.name}`);
+  head.append(el('span', '', w.name), edit);
+
+  const draw = data => {
+    const view = widgetView(data.run, data.items);
+    const tab = openTab[w.id] ?? 'new';
+    const tabButton = (id, text) => {
+      const b = button(text, () => { openTab[w.id] = id; draw(data); head.querySelector(`[data-tab=${id}]`).focus(); });
+      b.dataset.tab = id;
+      b.setAttribute('aria-pressed', String(tab === id));
+      return b;
+    };
+    head.replaceChildren(el('span', '', w.name), tabButton('new', 'New'), tabButton('saved', `Saved ${view.saved.length || ''}`.trim()), edit);
+
+    const react = async (item, reaction, message) => {
+      const before = item.reaction;
+      const position = [...card.querySelectorAll('.item')].findIndex(n => n.dataset.id === item.id);
+      item.reaction = reaction;
+      draw(data);
+      // Keep keyboard focus nearby: the same item if it is still there, otherwise the next one.
+      const left = [...card.querySelectorAll('.item')];
+      ((left.find(n => n.dataset.id === item.id) ?? left[position] ?? left.at(-1))?.querySelector('button') ?? head.querySelector('[data-tab]')).focus();
+      if (message) toast(message, () => react(item, before));
+      try {
+        await source.react(item.id, reaction);
+      } catch {
+        item.reaction = before;
+        draw(data);
+        toast('Couldn’t save that. Try again.');
+      }
+    };
+    const row = item => {
+      const save = tab === 'saved' ? button('Remove from saved', () => react(item, null, 'Removed from saved'))
+        : button(item.reaction === 'saved' ? 'Saved' : 'Save', () => react(item, item.reaction === 'saved' ? null : 'saved'));
+      if (tab === 'new') save.setAttribute('aria-pressed', String(item.reaction === 'saved'));
+      const actions = el('div', 'actions', save, tab === 'new' ? button('Dismiss', () => react(item, 'dismissed', 'Dismissed')) : '');
+      const details = item.details ?? [];
+      const node = el('li', 'item', link(item.url, item.title, item.url ? 'title wrap' : 'title wrap bright'), el('p', 'wrap', item.subtitle ?? ''),
+        ...(w.kind === 'find' ? [meta(...details)] : details.map(d => el('p', 'soft wrap', d))), actions);
+      node.dataset.id = item.id;
+      return node;
+    };
+    const items = tab === 'saved' ? view.saved : w.paused ? [] : view.fresh;
+    const note = tab === 'saved' ? (items.length ? null : 'Nothing saved yet.') : w.paused ? 'Paused. Choose Edit to start it again.' : view.note;
+    card.replaceChildren(...(note ? [el('p', items.length ? 'soft wrap small' : 'soft wrap', note)] : []), ...(items.length ? list(items.map(row), 8) : []));
+  };
+
+  const load = async () => {
+    const failed = () => card.replaceChildren(el('div', 'error', el('p', '', 'Couldn’t load this widget.'), button('Try again', load)));
+    card.replaceChildren(el('div', 'loading', el('i'), el('i'), el('i')));
+    const timer = setTimeout(failed, LOAD_LIMIT_MS);
+    try { draw(await source.widgetData(w.id)); } catch (problem) { console.warn('widget', problem?.code ?? problem?.message); failed(); } finally { clearTimeout(timer); }
+  };
+  load();
+  return node;
+}
+
+// Add or edit a widget
+let editing = null; // the widget being edited, or null for a new one
+function readWidgetForm() {
+  return { name: $('widget-name').value, kind: $('widget-kind').value, request: $('widget-request').value, maxItems: $('widget-max').value, paused: $('widget-paused').checked };
+}
+function showWidgetForm(widget, values) {
+  editing = widget;
+  $('widget-heading').textContent = widget ? 'Edit widget' : 'Add widget';
+  $('widget-name').value = values.name;
+  $('widget-kind').value = values.kind;
+  $('widget-request').value = values.request;
+  $('widget-max').value = values.maxItems;
+  $('widget-paused').checked = values.paused;
+  $('widget-problems').replaceChildren();
+  $('widget-manage').hidden = !widget;
+  $('widget-delete').textContent = 'Delete';
+  countRequest();
+  if (!$('widget-panel').open) $('widget-panel').showModal();
+}
+const countRequest = () => { $('widget-count').textContent = `${$('widget-request').value.length} of 600`; };
+$('widget-request').oninput = countRequest;
+$('add-widget').onclick = () => showWidgetForm(null, { name: '', kind: 'find', request: '', maxItems: 5, paused: false });
+$('widget-cancel').onclick = () => $('widget-panel').close();
+
+const widgetProblems = lines => $('widget-problems').replaceChildren(...lines.map(l => el('p', 'wrap', l)));
+async function changeWidgets(change, done) {
+  const buttons = [...$('widget-form').querySelectorAll('button')];
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    await change();
+    $('widget-panel').close();
+    toast(done);
+    drawCustom();
+  } catch {
+    widgetProblems(['Couldn’t save. Nothing you typed is lost, so try again.']);
+  } finally {
+    buttons.forEach(b => { b.disabled = false; });
+  }
+}
+const stored = ({ id, ...data }) => data;
+$('widget-form').onsubmit = event => {
+  event.preventDefault();
+  const { widget, errors } = validateWidget(readWidgetForm(), customWidgets.filter(w => w.id !== editing?.id));
+  widgetProblems(errors);
+  if (errors.length) return;
+  const next = {
+    ...widget,
+    order: editing?.order ?? Math.max(0, ...customWidgets.map(w => w.order)) + 1,
+    createdAt: editing?.createdAt ?? new Date().toISOString(),
+  };
+  const id = editing?.id ?? crypto.randomUUID();
+  changeWidgets(() => source.saveWidget(id, next), 'Widget saved');
+};
+function moveWidget(step) {
+  const at = customWidgets.findIndex(w => w.id === editing.id);
+  const other = customWidgets[at + step];
+  if (!other) { widgetProblems([step < 0 ? 'It’s already first.' : 'It’s already last.']); return; }
+  const me = customWidgets[at];
+  changeWidgets(async () => {
+    await source.saveWidget(me.id, { ...stored(me), order: other.order });
+    await source.saveWidget(other.id, { ...stored(other), order: me.order });
+  }, 'Widget moved');
+}
+$('widget-up').onclick = () => moveWidget(-1);
+$('widget-down').onclick = () => moveWidget(1);
+// The first press asks, the second deletes.
+$('widget-delete').onclick = () => {
+  const ask = 'Yes, delete it';
+  if ($('widget-delete').textContent !== ask) {
+    $('widget-delete').textContent = ask;
+    widgetProblems([`Delete “${editing.name}”? Its saved items will disappear too. This can’t be undone.`]);
+    return;
+  }
+  changeWidgets(() => source.deleteWidget(editing.id), 'Widget deleted');
+};
 
 async function loadConfig() {
   try {
@@ -638,8 +835,8 @@ function arrange() {
     .map(ids => el('div', 'column', ...ids.map($$))));
   columns.after($$('custom'));
 }
-const panels = Object.fromEntries(phoneOrder.map(p => [p.id, p]));
-const $$ = id => panels[id];
+
+
 wide.onchange = arrange;
 arrange();
 
@@ -651,10 +848,17 @@ if (demo) {
     refresh();
   };
 }
-// If the page is updated while Settings is open, put back what was typed.
+// If the page is updated while a form is open, put back what was typed.
 const hot = globalThis.claude?.hot;
-hot?.snapshot(() => ($('settings-panel').open ? { draft: readForm(), savedChannels } : {}));
-hot?.ready(kept => { if (kept.draft) { savedChannels = kept.savedChannels; showForm(kept.draft); } });
+hot?.snapshot(() => {
+  if ($('settings-panel').open) return { draft: readForm(), savedChannels };
+  if ($('widget-panel').open) return { widgetDraft: readWidgetForm(), editing };
+  return {};
+});
+hot?.ready(kept => {
+  if (kept.draft) { savedChannels = kept.savedChannels; showForm(kept.draft); }
+  if (kept.widgetDraft) showWidgetForm(kept.editing, kept.widgetDraft);
+});
 
 refresh();
 let shownDay = dayKey(new Date(), home);

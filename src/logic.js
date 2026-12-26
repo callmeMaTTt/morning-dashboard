@@ -230,3 +230,37 @@ export function validateConfig(raw, previousChannels = []) {
 
   return { config: { home, clocks, stocks, channels }, errors };
 }
+
+// What a custom widget shows: { fresh, saved, note }. Items carry their document id.
+export function widgetView(run, items) {
+  const newest = (a, b) => b.firstSeenAt.localeCompare(a.firstSeenAt);
+  const saved = items.filter(i => i.reaction === 'saved').sort(newest);
+  if (!run) return { fresh: [], saved, note: 'First results tomorrow morning.' };
+  const failed = run.status !== 'ok';
+  // After a failed run, fall back to the items from the last run that found any.
+  const from = failed ? [...items].sort(newest)[0]?.firstSeenAt : run.runAt;
+  const shown = items.filter(i => i.firstSeenAt === from);
+  const fresh = shown.filter(i => i.reaction !== 'dismissed');
+  let note = null;
+  if (failed) note = `Couldn’t update today: ${run.message || 'something went wrong'}`;
+  else if (!shown.length) note = 'Nothing new today.';
+  else if (!fresh.length) note = 'You’ve been through everything new.';
+  return { fresh, saved, note };
+}
+
+// Checks what was typed for a widget. "others" are the other saved widgets.
+export function validateWidget(raw, others) {
+  const errors = [];
+  const name = String(raw.name ?? '').trim();
+  const request = String(raw.request ?? '').trim();
+  const maxItems = Number(raw.maxItems);
+  const paused = Boolean(raw.paused);
+  if (!name) errors.push('Give the widget a name.');
+  if (name.length > 40) errors.push('Keep the name to 40 characters.');
+  if (!['find', 'ideas'].includes(raw.kind)) errors.push('Choose a kind.');
+  if (!request) errors.push('Describe what you want.');
+  if (request.length > 600) errors.push(`Keep the description to 600 characters. It has ${request.length}.`);
+  if (!Number.isInteger(maxItems) || maxItems < 1 || maxItems > 10) errors.push('Items a day must be from 1 to 10.');
+  if (!paused && others.filter(w => !w.paused).length >= 3) errors.push('You already have 3 active widgets. Pause one first.');
+  return { widget: { name, kind: raw.kind, request, maxItems, paused }, errors };
+}

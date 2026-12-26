@@ -18,6 +18,8 @@ export function demoData(now) {
   const stock = (symbol, name, price, changePct, currency) => ({ symbol, name, price, previousClose: price / (1 + changePct / 100), changePct, currency, asOf: ago(9), history: wave.map((w, i) => price * (1 + w / 100 + (i - 14) * changePct / 300)) });
   const video = (videoId, title, channel, hours) => ({ videoId, title, channel, publishedAt: ago(hours), url: 'https://example.com/video' });
 
+  const find = (id, title, subtitle, details, hours) => ({ id, title, subtitle, details, url: 'https://example.com/job', postedAt: null, closesAt: null, firstSeenAt: ago(hours), reaction: null, reactedAt: null });
+
   return {
     config: {
       home: { name: 'Sydney', lat: -33.87, lon: 151.21, tz: HOME },
@@ -74,15 +76,20 @@ export function demoData(now) {
       ]),
     },
     widgets: [
-      { id: 'w1', name: 'New internships', kind: 'find', items: [
-        { id: 'i1', title: 'Growth Marketing Intern', subtitle: 'Example Startup · Sydney', details: ['Growth', 'Paid', 'Posted yesterday', 'Closes in 12 days'], url: 'https://example.com/job' },
-        { id: 'i2', title: 'Economics Research Intern', subtitle: 'Sample Policy Institute · Remote', details: ['Economics', 'Final-year students'], url: 'https://example.com/job' },
-        { id: 'i3', title: 'Finance Summer Intern', subtitle: 'Pretend Capital · Melbourne', details: ['Finance', 'Paid', 'Closes in 5 days'], url: 'https://example.com/job' },
-      ] },
-      { id: 'w2', name: 'Video ideas', kind: 'ideas', items: [
-        { id: 'i4', title: 'I planned my whole week in 10 minutes', subtitle: 'About 30 seconds', details: ['Hook: a messy desk, then a cut to a clear one', '3 shots: list, calendar, coffee', 'Caption: Sunday reset, but quick'], url: null },
-        { id: 'i5', title: 'Three things I got wrong in first year', subtitle: 'About 45 seconds', details: ['Hook: "Please don\'t do what I did"', '4 shots: library, laptop, bus, talking to camera', 'Caption: Learn from my mistakes'], url: null },
-      ] },
+      { id: 'w1', name: 'New internships', kind: 'find', request: 'Find marketing, economics and finance internships in Australia.', maxItems: 8, paused: false, order: 1 },
+      { id: 'w2', name: 'Video ideas', kind: 'ideas', request: 'Short video ideas about student life.', maxItems: 3, paused: false, order: 2 },
     ],
+    widgetData: {
+      w1: { run: { status: 'ok', runAt: ago(1.5), newCount: 3, message: null }, items: [
+        find('i1', 'Growth Marketing Intern', 'Example Startup · Sydney', ['Growth', 'Paid', 'Posted yesterday', 'Closes in 12 days'], 1.5),
+        find('i2', 'Economics Research Intern', 'Sample Policy Institute · Remote', ['Economics', 'Final-year students'], 1.5),
+        find('i3', 'Finance Summer Intern', 'Pretend Capital · Brisbane', ['Finance', 'Paid', 'Closes in 5 days'], 1.5),
+        { ...find('i0', 'Strategy Intern', 'Sample Ventures · Sydney', ['Startup', 'Paid'], 49.5), reaction: 'saved' },
+      ] },
+      w2: { run: { status: 'ok', runAt: ago(1.5), newCount: 2, message: null }, items: [
+        { ...find('i4', 'I planned my whole week in 10 minutes', 'About 30 seconds', ['Hook: a messy desk, then a cut to a clear one', '3 shots: list, calendar, coffee', 'Caption: Sunday reset, but quick'], 1.5), url: null },
+        { ...find('i5', 'Three things I got wrong in first year', 'About 45 seconds', ['Hook: "Please don\'t do what I did"', '4 shots: library, laptop, bus, talking to camera', 'Caption: Learn from my mistakes'], 1.5), url: null },
+      ] },
+    },
   };
 }
