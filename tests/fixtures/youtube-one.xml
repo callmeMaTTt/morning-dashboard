@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+ <title>Solo Channel</title>
+ <entry>
+  <yt:videoId>soloVideo01</yt:videoId>
+  <title>Only upload</title>
+  <author><name>Solo Channel</name></author>
+  <published>2029-12-31T06:00:00+00:00</published>
+ </entry>
+</feed>

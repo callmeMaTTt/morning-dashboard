@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+ <title>Example Channel</title>
+ <entry>
+  <yt:videoId>0012345678</yt:videoId>
+  <title>Bread &amp; butter: a made-up video</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=0012345678"/>
+  <author><name>Example Channel</name></author>
+  <published>2030-01-01T06:00:00+00:00</published>
+ </entry>
+ <entry>
+  <yt:videoId>exampleVid2</yt:videoId>
+  <title>2030</title>
+  <author><name>Example Channel</name></author>
+  <published>2029-12-30T06:00:00+00:00</published>
+ </entry>
+</feed>

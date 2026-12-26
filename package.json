@@ -11,5 +11,8 @@
   "scripts": {
     "test": "node --test",
     "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.2"
   }
 }

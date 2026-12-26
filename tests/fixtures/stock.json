@@ -1,0 +1,10 @@
+{
+  "chart": {
+    "result": [{
+      "meta": { "currency": "USD", "symbol": "EXMPL", "regularMarketTime": 1893510000, "chartPreviousClose": 50 },
+      "timestamp": [1893164400, 1893250800, 1893337200, 1893423600, 1893510000],
+      "indicators": { "quote": [{ "close": [90, 95, null, 100, 110] }] }
+    }],
+    "error": null
+  }
+}

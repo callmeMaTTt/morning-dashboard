@@ -47,3 +47,4 @@ Tested with two one-off runs: Limited network, package managers allowed, and the
 
 - `allowed_tools` on a task is not a hard limit: runs also used `PushNotification`, which wasn't listed.
 - The database tools can't be limited to certain collections. "Reads only the widget collections" is an instruction to the widgets run, not a technical block.
+- Yahoo can list the latest trading day twice (seen with `^AXJO` after the close), so `parseStock` keeps one close per day in the exchange's time zone.
