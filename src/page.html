@@ -272,7 +272,7 @@ async function fill(id, { load, isEmpty, empty, error, render }) {
   const timer = setTimeout(() => failed(`${error} It’s taking too long.`), LOAD_LIMIT_MS);
   try {
     const data = await load();
-    if (isEmpty(data)) show(el('p', 'soft', empty));
+    if (isEmpty(data)) show(el('p', 'soft', typeof empty === 'function' ? empty() : empty));
     else show(...[render(data)].flat(2));
   } catch (problem) {
     console.warn(id, problem?.code ?? problem?.message);
@@ -503,7 +503,7 @@ const widgets = {
   youtube: {
     load: () => section('youtube'),
     isEmpty: part => !part?.data?.length,
-    empty: 'No uploads to show. Add channels in Settings.',
+    empty: () => (config.channels.length ? 'Your channels’ videos arrive with the next morning update.' : 'No channels yet. Add some in Settings.'),
     error: 'Couldn’t load uploads.',
     render: part => [
       list(part.data.slice(0, 10).map(v => el('li', 'video', link(v.url, v.title, 'title wrap'), meta(ageLabel(v.publishedAt, new Date()), v.channel)))),
@@ -831,7 +831,7 @@ $('settings-form').onsubmit = async event => {
   try {
     await source.saveConfig(next);
     $('settings-panel').close();
-    toast('Settings saved');
+    toast('Saved. Stocks, weather and channels update tomorrow morning.');
     refresh();
   } catch {
     problems(['Couldn’t save. Nothing you typed is lost, so try again.']);
