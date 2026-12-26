@@ -112,3 +112,19 @@ test('postedLabel: day and month, with the year only when it differs; nothing if
   assert.equal(postedLabel(null, now), '');
   assert.equal(postedLabel('last week', now), '');
 });
+
+test('widgetView: earlier holds older items with no reaction, newest first, without closed ones', () => {
+  const older = '2029-12-30T19:30:00.000Z';
+  const view = widgetView(ok, [
+    item('new', RUN), item('older', older), item('old', BEFORE), item('gone', BEFORE, 'dismissed'), item('kept', BEFORE, 'saved'),
+    { ...item('closed', BEFORE), closesAt: '2030-01-01' }, { ...item('lastDay', older), closesAt: '2030-01-02' },
+  ], '2030-01-02');
+  assert.deepEqual(view.earlier.map(i => i.id), ['old', 'older', 'lastDay']);
+  assert.deepEqual(view.fresh.map(i => i.id), ['new']);
+});
+
+test('widgetView: after a failed run, items still shown as new are not repeated in earlier', () => {
+  const view = widgetView({ status: 'error', runAt: RUN, newCount: 0, message: 'x' }, [item('recent', BEFORE), item('older', '2029-12-30T19:30:00.000Z')], '2030-01-02');
+  assert.deepEqual(view.earlier.map(i => i.id), ['older']);
+  assert.deepEqual(widgetView(null, [], '2030-01-02').earlier, []);
+});

@@ -12,7 +12,7 @@
   color-scheme: dark;
   --bg: hsl(240 8% 9%); --card: hsl(240 8% 10.5%); --line: hsl(240 8% 14.5%); --raised: hsl(240 8% 17%);
   --bright: hsl(240 8% 90%); --ink: hsl(240 6% 74%); --soft: hsl(240 6% 60%);
-  --accent: hsl(43 50% 70%); --down: hsl(0 70% 70%);
+  --accent: hsl(43 50% 70%); --up: hsl(135 45% 62%); --down: hsl(0 75% 68%);
 }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.6 "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; overflow-x: clip; }
@@ -83,7 +83,7 @@ svg.icon { width: 18px; height: 18px; stroke: var(--soft); fill: none; stroke-wi
 .stock { display: grid; grid-template-columns: 1fr 58px 9ch; gap: 0 10px; align-items: center; }
 .stock .right { text-align: right; }
 .stock svg { width: 58px; height: 26px; fill: none; stroke: hsl(240 8% 50%); stroke-width: 1.5; stroke-linejoin: round; overflow: visible; }
-.up { color: var(--accent); } .down { color: var(--down); }
+.up { color: var(--up); } .down { color: var(--down); }
 #custom h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
 #custom h2 button { text-transform: uppercase; padding: 4px 0; }
 #custom h2 [aria-pressed=true] { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 6px; }
@@ -358,7 +358,7 @@ const liveSource = {
     // The newest items cover the latest run. Saved ones can be older, so they are asked for separately.
     const [run, recent, saved] = await Promise.all([
       db.doc(`widgetRuns/${id}`).get(),
-      mine.orderBy('firstSeenAt', 'desc').limit(40).get(),
+      mine.orderBy('firstSeenAt', 'desc').limit(100).get(),
       mine.where('reaction', '==', 'saved').get(),
     ]);
     const items = new Map([...recent.docs, ...saved.docs].map(d => [d.id, { id: d.id, ...structuredClone(d.data()) }]));
@@ -553,7 +553,7 @@ function toast(message, undo) {
 
 // Custom widgets. Each loads by itself, so one failing doesn't affect the others.
 let customWidgets = [];
-const openTab = {}; // widget id -> 'new' or 'saved'
+const openTab = {}; // widget id -> 'new', 'earlier' or 'saved'
 
 async function drawCustom() {
   const box = $$('custom');
@@ -584,7 +584,7 @@ function widgetSection(w) {
   head.append(el('span', '', w.name), edit);
 
   const draw = data => {
-    const view = widgetView(data.run, data.items);
+    const view = widgetView(data.run, data.items, dayKey(new Date(), home));
     const tab = openTab[w.id] ?? 'new';
     const tabButton = (id, text) => {
       const b = button(text, () => { openTab[w.id] = id; draw(data); head.querySelector(`[data-tab=${id}]`).focus(); });
@@ -592,7 +592,7 @@ function widgetSection(w) {
       b.setAttribute('aria-pressed', String(tab === id));
       return b;
     };
-    head.replaceChildren(el('span', '', w.name), tabButton('new', 'New'), tabButton('saved', `Saved ${view.saved.length || ''}`.trim()), edit);
+    head.replaceChildren(el('span', '', w.name), tabButton('new', 'New'), tabButton('earlier', `Earlier ${view.earlier.length || ''}`.trim()), tabButton('saved', `Saved ${view.saved.length || ''}`.trim()), edit);
 
     const react = async (item, reaction, message) => {
       const before = item.reaction;
@@ -613,17 +613,18 @@ function widgetSection(w) {
     };
     const row = item => {
       const save = tab === 'saved' ? button('Remove from saved', () => react(item, null, 'Removed from saved'))
-        : button(item.reaction === 'saved' ? 'Saved' : 'Save', () => react(item, item.reaction === 'saved' ? null : 'saved'));
-      if (tab === 'new') save.setAttribute('aria-pressed', String(item.reaction === 'saved'));
-      const actions = el('div', 'actions', save, tab === 'new' ? button('Dismiss', () => react(item, 'dismissed', 'Dismissed')) : '');
+        : button(item.reaction === 'saved' ? 'Saved' : 'Save', () => react(item, item.reaction === 'saved' ? null : 'saved', tab === 'earlier' ? 'Saved' : ''));
+      if (tab !== 'saved') save.setAttribute('aria-pressed', String(item.reaction === 'saved'));
+      const actions = el('div', 'actions', save, tab !== 'saved' ? button('Dismiss', () => react(item, 'dismissed', 'Dismissed')) : '');
       const details = item.details ?? [];
       const node = el('li', 'item', link(item.url, item.title, item.url ? 'title wrap' : 'title wrap bright'), el('p', 'wrap', item.subtitle ?? ''),
         ...(w.kind === 'find' ? [meta(...details, ...[postedLabel(item.postedAt, new Date())].filter(Boolean))] : details.map(d => el('p', 'soft wrap', d))), actions);
       node.dataset.id = item.id;
       return node;
     };
-    const items = tab === 'saved' ? view.saved : w.paused ? [] : view.fresh;
-    const note = tab === 'saved' ? (items.length ? null : 'Nothing saved yet.') : w.paused ? 'Paused. Choose Edit to start it again.' : view.note;
+    const items = tab !== 'new' ? view[tab] : w.paused ? [] : view.fresh;
+    const empty = { saved: 'Nothing saved yet.', earlier: 'Nothing waiting from earlier days.' };
+    const note = tab !== 'new' ? (items.length ? null : empty[tab]) : w.paused ? 'Paused. Choose Edit to start it again.' : view.note;
     card.replaceChildren(...(note ? [el('p', items.length ? 'soft wrap small' : 'soft wrap', note)] : []), ...(items.length ? list(items.map(row)) : []));
   };
 

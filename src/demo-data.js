@@ -85,6 +85,7 @@ export function demoData(now) {
         find('i2', 'Economics Research Intern', 'Sample Policy Institute · Remote', ['Economics', 'Final-year students'], 1.5),
         find('i3', 'Finance Summer Intern', 'Pretend Capital · Brisbane', ['Finance', 'Paid', 'Closes in 5 days'], 1.5),
         { ...find('i0', 'Strategy Intern', 'Sample Ventures · Sydney', ['Startup', 'Paid'], 49.5), reaction: 'saved' },
+        find('i6', 'Marketing Assistant Intern', 'Made-up Studio · Melbourne', ['Growth', 'Part-time'], 25.5),
       ] },
       w2: { run: { status: 'ok', runAt: ago(1.5), newCount: 2, message: null }, items: [
         { ...find('i4', 'I planned my whole week in 10 minutes', 'About 30 seconds', ['Hook: a messy desk, then a cut to a clear one', '3 shots: list, calendar, coffee', 'Caption: Sunday reset, but quick'], 1.5), url: null },

@@ -231,11 +231,12 @@ export function validateConfig(raw, previousChannels = []) {
   return { config: { home, clocks, stocks, channels }, errors };
 }
 
-// What a custom widget shows: { fresh, saved, note }. Items carry their document id.
-export function widgetView(run, items) {
+// What a custom widget shows: { fresh, earlier, saved, note }. Items carry their document id.
+// "today" is a date such as 2030-01-02. Earlier items leave once their closing date has passed.
+export function widgetView(run, items, today) {
   const newest = (a, b) => b.firstSeenAt.localeCompare(a.firstSeenAt);
   const saved = items.filter(i => i.reaction === 'saved').sort(newest);
-  if (!run) return { fresh: [], saved, note: 'First results tomorrow morning.' };
+  if (!run) return { fresh: [], earlier: [], saved, note: 'First results tomorrow morning.' };
   const failed = run.status !== 'ok';
   // After a failed run, fall back to the items from the last run that found any.
   const from = failed ? [...items].sort(newest)[0]?.firstSeenAt : run.runAt;
@@ -245,7 +246,8 @@ export function widgetView(run, items) {
   if (failed) note = `Couldn’t update today: ${run.message || 'something went wrong'}`;
   else if (!shown.length) note = 'Nothing new today.';
   else if (!fresh.length) note = 'You’ve been through everything new.';
-  return { fresh, saved, note };
+  const earlier = items.filter(i => !i.reaction && i.firstSeenAt !== from && !(i.closesAt && i.closesAt < today)).sort(newest);
+  return { fresh, earlier, saved, note };
 }
 
 // Checks what was typed for a widget. "others" are the other saved widgets.
