@@ -1,8 +1,8 @@
 // Fetches weather, stocks and YouTube uploads, and prints them as JSON.
 // Usage: node scripts/fetch-data.mjs --config config.json [--previous snapshot.json]
-import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { readDoc } from './files.mjs';
 import { parseWeather, parseStock, parseYouTube, extractChannelId, toSection } from './sources.mjs';
 
 const TIMEOUT_MS = 10_000;
@@ -126,7 +126,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error('Usage: node scripts/fetch-data.mjs --config <file> [--previous <file>]');
     process.exit(1);
   }
-  const readJson = async file => JSON.parse(await readFile(file, 'utf8'));
-  const previous = values.previous ? await readJson(values.previous) : null;
-  console.log(JSON.stringify(await fetchAll(await readJson(values.config), previous), null, 2));
+  const previous = values.previous ? await readDoc(values.previous) : null;
+  console.log(JSON.stringify(await fetchAll(await readDoc(values.config), previous), null, 2));
 }

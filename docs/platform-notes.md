@@ -22,6 +22,8 @@ Each thread: `id`, `messageCount`, `viewUrl`, `messages[]`. With the summary vie
 Page: `const db = await claude.use("db")`, then `db.doc("a/b").get()`, `.set()`, `.update()`, `.onSnapshot()`. `snap.exists` is a boolean and `snap.data()` is frozen.
 Claude Code: `db_get`, `db_list`, `db_write`. Changing or deleting an existing document needs its current version as `ifVersion`.
 
+`db_get` with `as_file: true` saves the document to a local file, wrapped as `{ id, version, data, updatedAt }`. `db_write_files` saves a local JSON file straight to a document. Both worked from Claude Code on a Mac; not yet tried in a cloud run.
+
 ## Web sources
 
 | Source | From a Mac | From the cloud, Limited network |
