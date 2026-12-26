@@ -1,6 +1,6 @@
-# Morning dashboard: project rules
+# Today (morning dashboard): project rules
 
-One private web page showing the day at a glance, refreshed by two scheduled cloud runs. Plain HTML, CSS and JavaScript, Node.js 20+, no framework.
+The app is called **Today**; the repository is `morning-dashboard`. One private web page showing the day at a glance, refreshed by two scheduled cloud runs. Plain HTML, CSS and JavaScript, Node.js 20+, no framework.
 
 - `npm test` runs the tests
 - `npm run build` makes `dist/dashboard.html`
