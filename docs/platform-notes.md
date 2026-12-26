@@ -22,7 +22,7 @@ Each thread: `id`, `messageCount`, `viewUrl`, `messages[]`. With the summary vie
 Page: `const db = await claude.use("db")`, then `db.doc("a/b").get()`, `.set()`, `.update()`, `.onSnapshot()`. `snap.exists` is a boolean and `snap.data()` is frozen.
 Claude Code: `db_get`, `db_list`, `db_write`. Changing or deleting an existing document needs its current version as `ifVersion`.
 
-`db_get` with `as_file: true` saves the document to a local file, wrapped as `{ id, version, data, updatedAt }`. `db_write_files` saves a local JSON file straight to a document. Both worked from Claude Code on a Mac; not yet tried in a cloud run.
+`db_get` with `as_file: true` saves the document to a local file, wrapped as `{ id, version, data, updatedAt }`. `db_write_files` saves a local JSON file straight to a document. Both worked from Claude Code on a Mac. `db_query` with `as_file` also works in a cloud run, and `db_write_files` is available there.
 
 ## Web sources
 
@@ -46,6 +46,14 @@ Tested with two one-off runs: Limited network, package managers allowed, and the
 | Run with `clear_mcp_connections: true` | No Gmail, Calendar or Drive tools |
 | `WebSearch` | Works |
 | `WebFetch` on job listings | **Fails.** The Limited network also applies to `WebFetch`, so any domain not on the list gives `getaddrinfo ENOTFOUND` |
+
+A third run tested the widgets environment (Full network, no connectors):
+
+| Check | Result |
+|---|---|
+| `WebFetch` on job listings | Works on three of four sites. A Workday page (`myworkdayjobs.com`) loaded but came back empty, because its details are in a JSON-LD block. `prompts/widgets.md` has a fallback |
+| `WebSearch`, `db_query` with `as_file` | Work |
+| Gmail, Calendar or Drive tools | None |
 
 - `allowed_tools` on a task is not a hard limit: runs also used `PushNotification`, which wasn't listed.
 - The database tools can't be limited to certain collections. "Reads only the widget collections" is an instruction to the widgets run, not a technical block.

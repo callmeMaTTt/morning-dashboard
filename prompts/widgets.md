@@ -30,6 +30,11 @@ This run fills in the custom widgets on one person's private dashboard. **It has
    - **Open every item's own page before you include it.** Leave it out if it can't be opened, is closed or out of date, or doesn't clearly match the description.
    - Big job boards often block automated reading. Company career pages and the hiring sites they use are more likely to open, so search for those too.
    - Prefer the original source, such as the company's own listing, over a copy.
+   - If a page opens but `WebFetch` finds it empty (common on `myworkdayjobs.com`), its details are usually in a data block that you can read like this. Use it only for an address that starts with `https://` and contains no quotes, spaces, `$` or backticks. Don't use it on a site that blocked you.
+
+     ```
+     curl -sL --max-time 25 '<address>' | node -e 'const h=require("fs").readFileSync(0,"utf8");for(const m of h.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/g))console.log(m[1].slice(0,6000))'
+     ```
    - "New" means the owner hasn't been shown it. Only say when something was posted if its page gives the date.
    - Record more than `maxItems` if you find them, best first, because some may have been shown before.
 
