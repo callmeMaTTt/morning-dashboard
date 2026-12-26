@@ -264,3 +264,10 @@ export function validateWidget(raw, others) {
   if (!paused && others.filter(w => !w.paused).length >= 3) errors.push('You already have 3 active widgets. Pause one first.');
   return { widget: { name, kind: raw.kind, request, maxItems, paused }, errors };
 }
+
+// "Posted 14 December" from a date such as 2030-12-14, or '' if there isn't a usable one.
+export function postedLabel(date, now) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return '';
+  const year = date.startsWith(String(now.getUTCFullYear())) ? undefined : 'numeric';
+  return `Posted ${new Date(`${date}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year, timeZone: 'UTC' })}`;
+}

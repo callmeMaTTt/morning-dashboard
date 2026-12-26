@@ -18,7 +18,7 @@ export function demoData(now) {
   const stock = (symbol, name, price, changePct, currency) => ({ symbol, name, price, previousClose: price / (1 + changePct / 100), changePct, currency, asOf: ago(9), history: wave.map((w, i) => price * (1 + w / 100 + (i - 14) * changePct / 300)) });
   const video = (videoId, title, channel, hours) => ({ videoId, title, channel, publishedAt: ago(hours), url: 'https://example.com/video' });
 
-  const find = (id, title, subtitle, details, hours) => ({ id, title, subtitle, details, url: 'https://example.com/job', postedAt: null, closesAt: null, firstSeenAt: ago(hours), reaction: null, reactedAt: null });
+  const find = (id, title, subtitle, details, hours) => ({ id, title, subtitle, details, url: 'https://example.com/job', postedAt: ago(hours + 24).slice(0, 10), closesAt: null, firstSeenAt: ago(hours), reaction: null, reactedAt: null });
 
   return {
     config: {
@@ -81,7 +81,7 @@ export function demoData(now) {
     ],
     widgetData: {
       w1: { run: { status: 'ok', runAt: ago(1.5), newCount: 3, message: null }, items: [
-        find('i1', 'Growth Marketing Intern', 'Example Startup · Sydney', ['Growth', 'Paid', 'Posted yesterday', 'Closes in 12 days'], 1.5),
+        find('i1', 'Growth Marketing Intern', 'Example Startup · Sydney', ['Growth', 'Paid', 'Closes in 12 days'], 1.5),
         find('i2', 'Economics Research Intern', 'Sample Policy Institute · Remote', ['Economics', 'Final-year students'], 1.5),
         find('i3', 'Finance Summer Intern', 'Pretend Capital · Brisbane', ['Finance', 'Paid', 'Closes in 5 days'], 1.5),
         { ...find('i0', 'Strategy Intern', 'Sample Ventures · Sydney', ['Startup', 'Paid'], 49.5), reaction: 'saved' },

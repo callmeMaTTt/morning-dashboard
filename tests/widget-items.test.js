@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normaliseUrl, itemId, filterNew, toItemDoc, readSeen } from '../scripts/widget-items.mjs';
-import { widgetView, validateWidget } from '../src/logic.js';
+import { widgetView, validateWidget, postedLabel } from '../src/logic.js';
 
 const job = (title, company, url, more = {}) => ({ title, subtitle: `${company} · Sydney`, details: [], url, ...more });
 const seen = (item, reaction = null) => ({ id: itemId('w', item), data: { widgetId: 'w', reaction, ...item } });
@@ -103,4 +103,12 @@ test('validateWidget: says what is wrong', () => {
   assert.match(errors({ kind: 'other' }), /kind/);
   assert.match(errors({}, active(3)), /pause one/i);
   assert.equal(errors({ paused: true }, active(3)), '');
+});
+
+test('postedLabel: day and month, with the year only when it differs; nothing if unknown', () => {
+  const now = new Date('2030-01-02T00:00:00Z');
+  assert.equal(postedLabel('2030-01-01', now), 'Posted 1 January');
+  assert.equal(postedLabel('2029-12-14', now), 'Posted 14 December 2029');
+  assert.equal(postedLabel(null, now), '');
+  assert.equal(postedLabel('last week', now), '');
 });

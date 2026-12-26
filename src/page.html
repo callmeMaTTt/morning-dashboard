@@ -604,7 +604,7 @@ function widgetSection(w) {
       const actions = el('div', 'actions', save, tab === 'new' ? button('Dismiss', () => react(item, 'dismissed', 'Dismissed')) : '');
       const details = item.details ?? [];
       const node = el('li', 'item', link(item.url, item.title, item.url ? 'title wrap' : 'title wrap bright'), el('p', 'wrap', item.subtitle ?? ''),
-        ...(w.kind === 'find' ? [meta(...details)] : details.map(d => el('p', 'soft wrap', d))), actions);
+        ...(w.kind === 'find' ? [meta(...details, ...[postedLabel(item.postedAt, new Date())].filter(Boolean))] : details.map(d => el('p', 'soft wrap', d))), actions);
       node.dataset.id = item.id;
       return node;
     };
