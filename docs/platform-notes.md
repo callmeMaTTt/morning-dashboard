@@ -22,10 +22,28 @@ Each thread: `id`, `messageCount`, `viewUrl`, `messages[]`. With the summary vie
 Page: `const db = await claude.use("db")`, then `db.doc("a/b").get()`, `.set()`, `.update()`, `.onSnapshot()`. `snap.exists` is a boolean and `snap.data()` is frozen.
 Claude Code: `db_get`, `db_list`, `db_write`. Changing or deleting an existing document needs its current version as `ifVersion`.
 
-## Web sources (tested from a Mac)
+## Web sources
 
-| Source | Result |
+| Source | From a Mac | From the cloud, Limited network |
+|---|---|---|
+| Open-Meteo forecast | Works | Works |
+| Yahoo Finance chart, `^GSPC` and `AUDEUR=X` | Works from Node's `fetch`. `curl` got error 429, "Too Many Requests" | Works from Node's `fetch` |
+| YouTube channel feed | Works | Works |
+
+## Cloud scheduled tasks
+
+Tested with two one-off runs: Limited network, package managers allowed, and the three data domains above.
+
+| Check | Result |
 |---|---|
-| Open-Meteo forecast | Works |
-| Yahoo Finance chart, `^GSPC` and `AUDEUR=X` | Works from Node's `fetch`. `curl` got error 429, "Too Many Requests" |
-| YouTube channel feed | Works |
+| Clone the private repository | Works, with the Claude GitHub App installed on it |
+| Node and npm | Node 22, npm registry reachable |
+| Write and read the page database | Works in both runs, **including the one with no connectors**. Tools: `mcp__claude-artifacts__db_write`, `mcp__claude-artifacts__db_get` |
+| Calendar tool name in a run | `mcp__Google-Calendar__list_events` |
+| Gmail tool name in a run | `mcp__Gmail__search_threads` (available, not called) |
+| Run with `clear_mcp_connections: true` | No Gmail, Calendar or Drive tools |
+| `WebSearch` | Works |
+| `WebFetch` on job listings | **Fails.** The Limited network also applies to `WebFetch`, so any domain not on the list gives `getaddrinfo ENOTFOUND` |
+
+- `allowed_tools` on a task is not a hard limit: runs also used `PushNotification`, which wasn't listed.
+- The database tools can't be limited to certain collections. "Reads only the widget collections" is an instruction to the widgets run, not a technical block.
