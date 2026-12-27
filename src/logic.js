@@ -132,7 +132,7 @@ export function agenda(events, now, tz) {
     const from = first < today ? `${s.day} ${s.time}` : s.time;
     const to = last > first && last > today ? `${f.day} ${f.time}` : f.time;
     const state = end <= now ? 'past' : start <= now ? 'now' : '';
-    return { ...base, allDay: false, first, last, start: +start, time: `${from} – ${to}`, state };
+    return { ...base, allDay: false, first, last, start: +start, end: +end, time: `${from} – ${to}`, state };
   });
 
   const order = (a, b) => (b.allDay - a.allDay) || (a.start - b.start);
@@ -195,6 +195,9 @@ function isTimeZone(tz) {
   }
 }
 
+export const USUAL_HOURS = { awakeFrom: '08:00', awakeTo: '22:00' };
+const isTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
 // Checks what was typed into Settings. Returns tidy settings and a list of problems in plain words.
 export function validateConfig(raw, previousChannels = []) {
   const errors = [];
@@ -228,7 +231,26 @@ export function validateConfig(raw, previousChannels = []) {
     return { name: name || (tidy ?? '').split('/').pop(), url: tidy, channelId: previousChannels.find(c => c.url === tidy)?.channelId ?? null };
   });
 
-  return { config: { home, clocks, stocks, channels }, errors };
+  // Both times, in order. Hours can't run past midnight.
+  const checkHours = (from, to, who) => {
+    if (!isTime(from) || !isTime(to)) errors.push(`${who}: add a start and end time, such as 08:00 and 22:00.`);
+    else if (to <= from) errors.push(`${who}: the end must be later than the start, on the same day.`);
+  };
+  const me = { awakeFrom: text(raw.me?.awakeFrom ?? USUAL_HOURS.awakeFrom), awakeTo: text(raw.me?.awakeTo ?? USUAL_HOURS.awakeTo) };
+  checkHours(me.awakeFrom, me.awakeTo, 'Your awake hours');
+  const callHome = filled(raw.callHome ?? []).filter(p => p.name || p.tz)
+    .map(({ name, tz, awakeFrom = '', awakeTo = '', weekdayFrom = '', weekdayTo = '' }) => ({ name, tz, awakeFrom, awakeTo, weekdayFrom, weekdayTo }));
+  for (const p of callHome) {
+    const who = p.name || p.tz;
+    if (!p.name) errors.push(`${who}: add this person's name.`);
+    checkZone(p.tz, who);
+    checkHours(p.awakeFrom, p.awakeTo, `${who}, awake hours`);
+    if (Boolean(p.weekdayFrom) !== Boolean(p.weekdayTo)) errors.push(`${who}, weekday hours: fill in both times, or leave both blank.`);
+    else if (p.weekdayFrom) checkHours(p.weekdayFrom, p.weekdayTo, `${who}, weekday hours`);
+  }
+  if (callHome.length > 4) errors.push('You can have up to 4 people to call.');
+
+  return { config: { home, clocks, stocks, channels, me, callHome }, errors };
 }
 
 // What a custom widget shows: { fresh, earlier, saved, note }. Items carry their document id.
@@ -272,4 +294,86 @@ export function postedLabel(date, now) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return '';
   const year = date.startsWith(String(now.getUTCFullYear())) ? undefined : 'numeric';
   return `Posted ${new Date(`${date}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year, timeZone: 'UTC' })}`;
+}
+
+// Call home: good times to call someone in another time zone.
+
+// The moment a wall clock in "tz" shows this date ("2030-01-16") and time ("08:00").
+export function zonedTime(key, time, tz) {
+  const wall = Date.parse(`${key}T${time}:00Z`);
+  const offsetAt = ms => wallMinutes(zoneParts(new Date(ms), tz)) * 60000 - ms;
+  // The offset at the first guess can be from the wrong side of a clock change, so check it again.
+  const guess = wall - offsetAt(wall);
+  return new Date(wall - offsetAt(guess));
+}
+
+// Times today (my calendar day) when we're both awake and I'm free.
+// "busy" is today's list from agenda(). All-day events don't block anything.
+export function callWindows({ now, myTz, me, person, busy, minMinutes = 30 }) {
+  const today = dayKey(now, myTz);
+  const mine = [+zonedTime(today, me.awakeFrom, myTz), +zonedTime(today, me.awakeTo, myTz)];
+  let free = [];
+  const lastDay = dayKey(new Date(mine[1]), person.tz);
+  for (let day = dayKey(new Date(mine[0]), person.tz); day <= lastDay; day = addDays(day, 1)) {
+    const weekend = [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
+    const better = !weekend && person.weekdayFrom && person.weekdayTo;
+    const from = zonedTime(day, better ? person.weekdayFrom : person.awakeFrom, person.tz);
+    const to = zonedTime(day, better ? person.weekdayTo : person.awakeTo, person.tz);
+    free.push([Math.max(from, mine[0]), Math.min(to, mine[1])]);
+  }
+  for (const event of busy.filter(e => !e.allDay)) {
+    free = free.flatMap(([start, end]) => (event.end <= start || event.start >= end ? [[start, end]]
+      : [[start, event.start], [event.end, end]]));
+  }
+  return free.filter(([start, end]) => end - start >= minMinutes * 60000)
+    .map(([start, end]) => ({ start: new Date(start).toISOString(), end: new Date(end).toISOString() }));
+}
+
+// "8:00am", or "8am" when short and on the hour.
+function clockTime(date, tz, short) {
+  const { hour, minute } = zoneParts(new Date(date), tz);
+  return { text: `${hour % 12 || 12}${short && minute === '00' ? '' : `:${minute}`}`, half: hour < 12 ? 'am' : 'pm' };
+}
+
+// "8:00–9:30am", or "6–7:30pm" when short.
+export function timeRange(start, end, tz, short = false) {
+  const a = clockTime(start, tz, short);
+  const b = clockTime(end, tz, short);
+  return `${a.text}${a.half === b.half ? '' : a.half}–${b.text}${b.half}`;
+}
+
+// Everything one person's block on the Call home card shows.
+export function callCard({ now, myTz, me, person, busy }) {
+  const oneTime = (date, short) => { const t = clockTime(date, myTz, short); return t.text + t.half; };
+  const { offset } = formatClock(now, person.tz, myTz);
+  const all = callWindows({ now, myTz, me, person, busy });
+  const left = all.filter(w => new Date(w.end) > now).slice(0, 3);
+  const windows = left.map((w, i) => {
+    const wait = Math.ceil((new Date(w.start) - now) / 60000);
+    const [hours, minutes] = [Math.floor(wait / 60), wait % 60];
+    const label = wait <= 0 ? 'now' : i ? '' : `next in ${[hours && `${hours}h`, minutes && `${minutes}m`].filter(Boolean).join(' ')}`;
+    return { mine: timeRange(w.start, w.end, myTz), theirs: timeRange(w.start, w.end, person.tz, true), state: wait <= 0 ? 'now' : '', label };
+  });
+
+  const today = dayKey(now, myTz);
+  const tomorrow = left.length ? null
+    : callWindows({ now: zonedTime(addDays(today, 1), '12:00', myTz), myTz, me, person, busy: [] }).slice(0, 3).map(w => timeRange(w.start, w.end, myTz));
+
+  const dayStart = zonedTime(today, me.awakeFrom, myTz);
+  const dayEnd = zonedTime(today, me.awakeTo, myTz);
+  const portion = date => (new Date(date) - dayStart) / (dayEnd - dayStart) * 100;
+  const good = all.map(w => timeRange(w.start, w.end, myTz)).join(', ') || 'none';
+  return {
+    city: person.tz.split('/').pop().replaceAll('_', ' '),
+    ahead: offset ? `${offset.slice(1)} ${offset[0] === '+' ? 'ahead' : 'behind'}` : 'same time',
+    windows,
+    tomorrow,
+    bar: {
+      from: oneTime(dayStart, true),
+      to: oneTime(dayEnd, true),
+      now: now >= dayStart && now <= dayEnd ? portion(now) : null,
+      windows: all.map(w => ({ left: portion(w.start), width: portion(w.end) - portion(w.start) })),
+      text: `Good times today: ${good}. The time now is ${oneTime(now)}.`,
+    },
+  };
 }

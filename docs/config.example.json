@@ -8,5 +8,9 @@
     { "symbol": "^GSPC", "name": "S&P 500" },
     { "symbol": "AUDUSD=X", "name": "AUD to USD" }
   ],
-  "channels": []
+  "channels": [],
+  "me": { "awakeFrom": "08:00", "awakeTo": "22:00" },
+  "callHome": [
+    { "name": "Sam Sample", "tz": "Europe/London", "awakeFrom": "07:00", "awakeTo": "22:30", "weekdayFrom": "18:00", "weekdayTo": "22:00" }
+  ]
 }

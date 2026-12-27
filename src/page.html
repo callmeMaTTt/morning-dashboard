@@ -58,6 +58,14 @@ h2 { font-size: 14px; text-transform: uppercase; color: var(--soft); padding: 0 
 .big { font-size: 18px; color: var(--bright); }
 .zones { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; display: grid; gap: 8px; }
 .zones li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; }
+.calls { display: grid; gap: 14px; }
+.calls > div + div { border-top: 1px solid var(--line); padding-top: 14px; }
+.calls li { margin-top: 6px; }
+.calls .now { color: var(--accent); }
+.daybar { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-top: 10px; font-size: 11px; color: var(--soft); }
+.daybar div { position: relative; height: 6px; border-radius: 3px; background: var(--raised); }
+.daybar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); opacity: .7; }
+.daybar b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--bright); }
 .month { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; margin-top: 10px; row-gap: 1px; }
 .month span { padding: 5px 0; }
 .month .head { font-size: 11px; color: var(--soft); }
@@ -114,6 +122,9 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); m
 .fields label { color: var(--soft); font-size: 13px; }
 .row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 8px; }
 .row.wide { grid-template-columns: 2fr 3fr auto; }
+.person { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 14px; }
+.person label { color: var(--soft); font-size: 13px; }
+.person button { grid-column: 1 / -1; justify-self: end; margin-right: -10px; }
 .add { color: var(--accent); margin-left: -10px; }
 #problems, #widget-problems { color: var(--down); margin-top: 14px; display: grid; gap: 4px; }
 .buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; }
@@ -173,6 +184,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); m
     <div id="custom"></div>
     <section id="weather"><h2>Weather</h2><div class="card body"></div></section>
     <section id="clocks"><h2>Clocks</h2><div class="card body"></div></section>
+    <section id="calls"><h2>Call home</h2><div class="card body"></div></section>
     <section id="stocks"><h2>Markets</h2><div class="card body"></div></section>
     <section id="youtube"><h2>YouTube uploads</h2><div class="card body"></div></section>
     <section id="month"><h2>Month</h2><div class="card body"></div></section>
@@ -183,6 +195,9 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); m
   <div class="fields"><label>Name<input id="home-name" autocomplete="off"></label><label>Time zone<input id="home-tz" list="zones" autocomplete="off"></label>
     <label>Latitude<input id="home-lat" inputmode="text" autocomplete="off"></label><label>Longitude<input id="home-lon" inputmode="text" autocomplete="off"></label></div>
   <h2>Clocks</h2><div id="edit-clocks"></div>
+  <h2>Call home</h2><p class="note">Your awake hours, in your home city’s time.</p>
+  <div class="fields"><label>Awake from<input id="me-awakeFrom" type="time"></label><label>Awake to<input id="me-awakeTo" type="time"></label></div>
+  <p class="note">People to call, in their own time. Weekday hours are optional: use them if someone is only free at certain times from Monday to Friday.</p><div id="edit-callHome"></div>
   <h2>Stocks</h2><p class="note">Use the symbol from Yahoo Finance, such as ^GSPC or AUDEUR=X.</p><div id="edit-stocks"></div>
   <h2>YouTube channels</h2><div id="edit-channels"></div>
   <p class="note">Changes to weather, stocks and channels appear after the next morning update.</p>
@@ -290,7 +305,7 @@ const demoSource = {
   async get(name) {
     if (preview === 'loading') return new Promise(() => {});
     if (preview === 'error') throw new Error('Sample error');
-    if (preview === 'empty') return { config: demo.config, events: [], threads: [], snapshot: null }[name];
+    if (preview === 'empty') return { config: { ...demo.config, callHome: [] }, events: [], threads: [], snapshot: null }[name];
     return demo[name];
   },
   async saveConfig(next) { demo.config = next; },
@@ -379,6 +394,45 @@ const source = demo ? demoSource : liveSource;
 let config = { home: { name: '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, clocks: [], stocks: [], channels: [] };
 let home = config.home.tz;
 
+// The calendar card asks for the events, and Call home uses the same answer.
+let calendarCall = null;
+function loadEvents() {
+  const call = (calendarCall = source.get('events'));
+  // If the answer comes late, or after "Try again", update Call home as well.
+  call.catch(() => null).then(events => {
+    if (call !== calendarCall || !callView) return;
+    callView.data.events = events;
+    drawCalls();
+  });
+  return call;
+}
+
+let callView = null; // what Call home last showed: { data, box }
+function drawCalls() {
+  if (callView?.box.isConnected) callView.box.replaceChildren(...callBlocks(callView.data));
+}
+function callBlocks({ tz, me, people, events }) {
+  const now = new Date();
+  let busy = null;
+  try { busy = events && agenda(events, now, tz).today; } catch (problem) { console.warn('calls', problem?.message); }
+  const blocks = people.map(person => {
+    const c = callCard({ now, myTz: tz, me, person, busy: busy ?? [] });
+    const track = el('div', '', ...c.bar.windows.map(w => { const i = el('i'); i.style.left = `${w.left}%`; i.style.width = `${w.width}%`; return i; }));
+    if (c.bar.now !== null) { const mark = el('b'); mark.style.left = `${c.bar.now}%`; track.append(mark); }
+    const bar = el('div', 'daybar', el('span', '', c.bar.from), track, el('span', '', c.bar.to));
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', c.bar.text);
+    return el('div', '',
+      el('p', 'bright wrap', person.name), meta(c.city, c.ahead),
+      c.windows.length ? el('ul', '', ...c.windows.map(w => el('li', '',
+        el('span', w.state || 'bright', w.mine), el('span', 'soft', ` (${w.theirs} there)`), w.label ? el('p', `small ${w.state || 'soft'}`, w.label) : '')))
+        : el('p', '', c.tomorrow.length ? `No good time left today. Tomorrow: ${c.tomorrow.join(', ')}.` : 'No good time left today or tomorrow.'),
+      c.tomorrow?.length && busy ? el('p', 'soft small', 'Tomorrow isn’t checked against your calendar.') : '',
+      bar);
+  });
+  return busy ? blocks : [...blocks, el('p', 'soft small', 'Not checked against your calendar')];
+}
+
 async function section(name) {
   const part = (await source.get('snapshot'))?.[name];
   if (part?.status === 'error') throw new Error(part.message);
@@ -431,7 +485,7 @@ const widgets = {
     render: lines => lines.map(line => el('p', '', line)),
   },
   calendar: {
-    load: async () => agenda(await source.get('events'), new Date(), home),
+    load: async () => agenda(await loadEvents(), new Date(), home),
     isEmpty: day => !day.today.length && !day.tomorrow,
     empty: 'Nothing on today.',
     error: 'Couldn’t load your calendar.',
@@ -443,6 +497,22 @@ const widgets = {
       })) : el('p', 'soft', 'Nothing on today.'),
       tomorrow ? el('p', 'tomorrow soft wrap', `Tomorrow starts with ${tomorrow.title}, ${tomorrow.allDay ? 'all day' : tomorrow.time}`) : '',
     ],
+  },
+  calls: {
+    load: async () => {
+      const saved = await source.get('config');
+      const people = saved?.callHome ?? [];
+      // Don't wait long for the calendar. If it arrives later, loadEvents redraws this card.
+      const events = people.length ? await Promise.race([calendarCall, new Promise(done => setTimeout(done, LOAD_LIMIT_MS - 2000))]).catch(() => null) : null;
+      return { tz: saved?.home.tz, me: saved?.me ?? USUAL_HOURS, people, events };
+    },
+    isEmpty: data => !data.people.length,
+    empty: 'Add someone in Settings to see good times to call.',
+    error: 'Couldn’t load who to call.',
+    render: data => {
+      callView = { data, box: el('div', 'calls', ...callBlocks(data)) };
+      return callView.box;
+    },
   },
   email: {
     load: async () => {
@@ -761,14 +831,16 @@ document.addEventListener('visibilitychange', () => {
 const lists = {
   clocks: { a: ['name', 'City'], b: ['tz', 'Time zone'], add: 'Add clock', max: 6 },
   stocks: { a: ['symbol', 'Symbol'], b: ['name', 'Name'], add: 'Add stock', max: 10 },
+  callHome: { a: ['name', 'Name'], b: ['tz', 'City’s time zone, such as Europe/Madrid'], add: 'Add person', max: 4,
+    times: [['awakeFrom', 'Awake from'], ['awakeTo', 'Awake to'], ['weekdayFrom', 'Weekdays from (optional)'], ['weekdayTo', 'Weekdays to (optional)']] },
   channels: { a: ['name', 'Channel name'], b: ['url', 'Link, such as youtube.com/@name'], add: 'Add channel', max: 30 },
 };
 let savedChannels = [];
 
 function editRows(kind, items) {
-  const { a, b, add, max } = lists[kind];
+  const { a, b, add, max, times } = lists[kind];
   const box = el('div');
-  const more = button(add, () => { box.append(row({})); check(); box.lastChild.querySelector('input').focus(); });
+  const more = button(add, () => { box.append(row(times ? { ...USUAL_HOURS } : {})); check(); box.lastChild.querySelector('input').focus(); });
   more.className = 'add';
   const check = () => { more.disabled = box.children.length >= max; };
   const field = ([key, label], value) => {
@@ -782,6 +854,18 @@ function editRows(kind, items) {
   const row = item => {
     const remove = button('✕', () => { line.remove(); check(); more.focus(); });
     remove.setAttribute('aria-label', `Remove ${item[a[0]] || 'row'}`);
+    if (times) {
+      remove.textContent = 'Remove';
+      const labelled = ([key, label], value) => {
+        const input = field([key, label], value);
+        input.placeholder = '';
+        if (times.some(t => t[0] === key)) input.type = 'time';
+        return el('label', '', label, input);
+      };
+      const line = el('div', 'person', ...[a, b, ...times].map(f => labelled(f, item[f[0]])), remove);
+      remove.onclick = () => { line.remove(); check(); more.focus(); };
+      return line;
+    }
     const line = el('div', kind === 'channels' ? 'row wide' : 'row', field(a, item[a[0]]), field(b, item[b[0]]), remove);
     return line;
   };
@@ -790,15 +874,17 @@ function editRows(kind, items) {
   check();
 }
 function readForm() {
-  const values = kind => [...$(`edit-${kind}`).querySelectorAll('.row')]
+  const values = kind => [...$(`edit-${kind}`).querySelectorAll('.row, .person')]
     .map(line => Object.fromEntries([...line.querySelectorAll('input')].map(i => [i.dataset.key, i.value])));
   return {
     home: { name: $('home-name').value, lat: $('home-lat').value, lon: $('home-lon').value, tz: $('home-tz').value },
     clocks: values('clocks'), stocks: values('stocks'), channels: values('channels'),
+    me: { awakeFrom: $('me-awakeFrom').value, awakeTo: $('me-awakeTo').value }, callHome: values('callHome'),
   };
 }
 function showForm(values) {
   for (const key of ['name', 'lat', 'lon', 'tz']) $(`home-${key}`).value = values.home[key] ?? '';
+  for (const key of Object.keys(USUAL_HOURS)) $(`me-${key}`).value = (values.me ?? USUAL_HOURS)[key];
   for (const kind of Object.keys(lists)) editRows(kind, values[kind] ?? []);
   $('problems').replaceChildren();
   if (!$('zones').children.length) {
@@ -847,7 +933,7 @@ const briefing = $('briefing');
 function arrange() {
   const columns = $('columns');
   if (!wide.matches) { columns.before(briefing); columns.replaceChildren(...phoneOrder); return; }
-  columns.replaceChildren(...[['clocks', 'month', 'youtube'], ['calendar', 'email', 'custom'], ['weather', 'stocks']]
+  columns.replaceChildren(...[['clocks', 'calls', 'month', 'youtube'], ['calendar', 'email', 'custom'], ['weather', 'stocks']]
     .map(ids => el('div', 'column', ...ids.map($$))));
   columns.children[1].prepend(briefing);
 }
@@ -877,8 +963,11 @@ hot?.ready(kept => {
 
 refresh();
 let shownDay = dayKey(new Date(), home);
+let shownMinute = new Date().getMinutes();
 setInterval(() => {
   drawClocks();
+  const minute = new Date().getMinutes();
+  if (minute !== shownMinute) { shownMinute = minute; drawCalls(); }
   const today = dayKey(new Date(), home);
   if (today !== shownDay) { shownDay = today; refresh(); }
 }, 1000);

@@ -26,6 +26,11 @@ export function demoData(now) {
       clocks: [{ name: 'Sydney', tz: HOME }, { name: 'London', tz: 'Europe/London' }, { name: 'New York', tz: 'America/New_York' }],
       stocks: [{ symbol: '^EXA', name: 'Example 500' }, { symbol: 'AUDEUR=X', name: 'AUD to EUR' }],
       channels: [{ name: 'Example Economics', url: 'https://www.youtube.com/@example', channelId: null }],
+      me: { awakeFrom: '08:00', awakeTo: '22:00' },
+      callHome: [
+        { name: 'Aunt Example', tz: 'Europe/London', awakeFrom: '07:00', awakeTo: '22:30', weekdayFrom: '', weekdayTo: '' },
+        { name: 'Sam Sample', tz: 'America/New_York', awakeFrom: '08:00', awakeTo: '23:00', weekdayFrom: '18:00', weekdayTo: '22:00' },
+      ],
     },
     events: [
       { summary: 'Library book due', start: { date: today }, end: { date: addDays(today, 1) } },

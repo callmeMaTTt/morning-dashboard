@@ -33,6 +33,7 @@ An email with hidden instructions can't steer a web search, a web page can't rea
 |---|---|---|---|
 | Briefing | The shape of the day, first commitment, clashes, replies needed | Briefing run | 5 lines, 90 words |
 | Clocks, month | City times, the current month | Browser | 6 clocks |
+| Call home | Today's best times to call each person: both awake, minus your timed events | Browser, using the calendar already loaded | 4 people, 3 times each |
 | Calendar | Today's events and tomorrow's first | Live | 12 |
 | Email | Unread inbox mail from the last 2 days, flagged mail first | Live | 8 |
 | Weather | Now, today by the hour, next 4 days | Open-Meteo | |
@@ -51,11 +52,19 @@ Example description:
 
 > Find graduate roles in renewable energy in New Zealand. Show the closing date and whether it's remote.
 
+## Call home
+
+- Worked out on the page every minute. It adds no connector tools and nothing to either morning run.
+- Every time zone conversion uses `Intl.DateTimeFormat`, so daylight saving is right in both places.
+- Someone's weekday hours, if set, replace their awake hours on their Monday to Friday.
+- All-day events don't block anything. Gaps shorter than 30 minutes are left out.
+- If the calendar can't be loaded, it uses awake hours only and says so.
+
 ## Database
 
 | Document | Holds |
 |---|---|
-| `config/main` | Home city, clocks, stocks, channels. See [config.example.json](config.example.json) |
+| `config/main` | Home city, clocks, stocks, channels, your awake hours, people to call. See [config.example.json](config.example.json) |
 | `snapshot/latest` | The briefing, weather, stocks and videos, each with its own status and time |
 | `widgets/<id>` | Name, kind, description, daily limit, paused, order |
 | `widgetItems/<id>` | One result, when it was first seen, and Save or Dismiss |
@@ -65,7 +74,7 @@ Only the page's owner can read or write it.
 
 ## Layout
 
-Three columns above 1000px, with the briefing, calendar, email and custom widgets in the middle. One column on phones: briefing, calendar, email, custom widgets, weather, clocks, markets, YouTube, month.
+Three columns above 1000px, with the briefing, calendar, email and custom widgets in the middle. One column on phones: briefing, calendar, email, custom widgets, weather, clocks, Call home, markets, YouTube, month.
 
 ## Left out of version 1
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   formatClock, monthGrid, isStale, describeWeather,
   formatChange, formatPrice, isoWeek, sparkline, safeUrl,
+  agenda, callWindows, callCard, zonedTime, timeRange,
 } from '../src/logic.js';
 
 const MEL = 'Australia/Melbourne';
@@ -97,4 +98,116 @@ test('safeUrl: only https links', () => {
   assert.equal(safeUrl('http://example.com'), null);
   assert.equal(safeUrl(null), null);
   assert.equal(safeUrl('https://example.com'), 'https://example.com');
+});
+
+// Call home. Robin is made up.
+const WINTER = new Date('2026-12-28T06:00:00Z'); // Monday, 07:00 in Madrid and 17:00 in Melbourne
+const ME = { awakeFrom: '08:00', awakeTo: '22:00' };
+const ROBIN = { name: 'Robin', tz: MEL, awakeFrom: '08:00', awakeTo: '22:00' };
+const busyWith = (...events) => agenda(events.map(([start, end]) => (start.includes('T')
+  ? { summary: 'Busy', start: { dateTime: start }, end: { dateTime: end } }
+  : { summary: 'All day', start: { date: start }, end: { date: end } })), WINTER, MAD).today;
+const windows = (more = {}) => callWindows({ now: WINTER, myTz: MAD, me: ME, person: ROBIN, busy: [], ...more });
+const inMadrid = list => list.map(w => `${formatClock(new Date(w.start), MAD, MAD).time}-${formatClock(new Date(w.end), MAD, MAD).time}`);
+
+test('callWindows: hours when both are awake', () => {
+  assert.deepEqual(windows(), [{ start: '2026-12-28T07:00:00.000Z', end: '2026-12-28T11:00:00.000Z' }]);
+  assert.deepEqual(inMadrid(windows()), ['08:00-12:00']);
+});
+
+test('callWindows: a busy event splits a window', () => {
+  const busy = busyWith(['2026-12-28T09:00:00+01:00', '2026-12-28T10:00:00+01:00']);
+  assert.deepEqual(inMadrid(windows({ busy })), ['08:00-09:00', '10:00-12:00']);
+});
+
+test('callWindows: overlapping events and one that began before the window', () => {
+  const busy = busyWith(['2026-12-28T07:00:00+01:00', '2026-12-28T08:30:00+01:00'],
+    ['2026-12-28T09:30:00+01:00', '2026-12-28T10:30:00+01:00'], ['2026-12-28T10:00:00+01:00', '2026-12-28T11:00:00+01:00']);
+  assert.deepEqual(inMadrid(windows({ busy })), ['08:30-09:30', '11:00-12:00']);
+});
+
+test('callWindows: weekday hours apply on their weekdays only', () => {
+  const person = { ...ROBIN, weekdayFrom: '18:00', weekdayTo: '21:00' };
+  assert.deepEqual(inMadrid(windows({ person })), ['08:00-11:00']);
+  assert.deepEqual(inMadrid(windows({ person, now: new Date('2026-12-27T06:00:00Z') })), ['08:00-12:00']); // Sunday
+});
+
+test('callWindows: the weekday is theirs, not mine', () => {
+  // Sunday evening in Madrid is already Monday morning in Melbourne.
+  const person = { ...ROBIN, awakeFrom: '06:00', weekdayFrom: '07:00', weekdayTo: '07:45' };
+  const now = new Date('2026-12-27T06:00:00Z');
+  assert.deepEqual(inMadrid(windows({ person, now })), ['08:00-12:00', '21:00-21:45']);
+});
+
+test('callWindows: daylight saving in both places', () => {
+  assert.deepEqual(inMadrid(windows({ now: new Date('2027-04-05T06:00:00Z') })), ['08:00-14:00']);
+});
+
+test('callWindows: gaps shorter than half an hour are left out', () => {
+  const busy = busyWith(['2026-12-28T09:00:00+01:00', '2026-12-28T10:00:00+01:00'], ['2026-12-28T10:20:00+01:00', '2026-12-28T11:00:00+01:00']);
+  assert.deepEqual(inMadrid(windows({ busy })), ['08:00-09:00', '11:00-12:00']);
+});
+
+test('callWindows: an all-day event blocks nothing', () => {
+  const busy = busyWith(['2026-12-28', '2026-12-29']);
+  assert.equal(busy.length, 1);
+  assert.deepEqual(inMadrid(windows({ busy })), ['08:00-12:00']);
+});
+
+test('callWindows: no overlap', () => {
+  assert.deepEqual(windows({ person: { ...ROBIN, awakeFrom: '08:00', awakeTo: '12:00' } }), []);
+});
+
+test('zonedTime: either side of a clock change', () => {
+  assert.equal(zonedTime('2027-03-28', '01:30', MAD).toISOString(), '2027-03-28T00:30:00.000Z');
+  assert.equal(zonedTime('2027-03-28', '08:00', MAD).toISOString(), '2027-03-28T06:00:00.000Z');
+  assert.equal(zonedTime('2027-04-04', '08:00', MEL).toISOString(), '2027-04-03T22:00:00.000Z');
+  assert.equal(zonedTime('2027-04-04', '00:30', MEL).toISOString(), '2027-04-03T13:30:00.000Z');
+});
+
+test('timeRange: am and pm are named once if they match', () => {
+  const range = (a, b, short) => timeRange(`2026-12-28T${a}:00Z`, `2026-12-28T${b}:00Z`, 'UTC', short);
+  assert.equal(range('08:00', '09:30'), '8:00–9:30am');
+  assert.equal(range('18:00', '19:30', true), '6–7:30pm');
+  assert.equal(range('11:00', '13:00'), '11:00am–1:00pm');
+  assert.equal(range('12:00', '12:30'), '12:00–12:30pm');
+  assert.equal(range('00:00', '01:00', true), '12–1am');
+});
+
+const card = (time, more = {}) => callCard({ now: new Date(time), myTz: MAD, me: ME, person: ROBIN, busy: [], ...more });
+
+test('callCard: who, how far ahead, and both times', () => {
+  const c = card('2026-12-28T04:45:00Z'); // 05:45 in Madrid
+  assert.equal(c.city, 'Melbourne');
+  assert.equal(c.ahead, '10h ahead');
+  assert.deepEqual(c.windows, [{ mine: '8:00am–12:00pm', theirs: '6–10pm', state: '', label: 'next in 2h 15m' }]);
+  assert.equal(c.tomorrow, null);
+  assert.equal(card('2026-12-28T04:45:00Z', { person: { ...ROBIN, tz: 'America/New_York' } }).ahead, '6h behind');
+  assert.equal(card('2026-12-28T04:45:00Z', { person: { ...ROBIN, tz: MAD } }).ahead, 'same time');
+  assert.equal(card('2026-12-28T04:45:00Z', { person: { ...ROBIN, tz: 'America/New_York' } }).city, 'New York');
+});
+
+test('callCard: marks now, only counts down to the next one, and drops finished ones', () => {
+  const busy = busyWith(['2026-12-28T08:30:00+01:00', '2026-12-28T09:00:00+01:00'], ['2026-12-28T09:30:00+01:00', '2026-12-28T10:00:00+01:00'], ['2026-12-28T10:30:00+01:00', '2026-12-28T11:00:00+01:00']);
+  const labels = time => card(time, { busy }).windows.map(w => w.label);
+  assert.deepEqual(labels('2026-12-28T06:30:00Z'), ['next in 30m', '', '']); // 3 of the 4
+  assert.deepEqual(labels('2026-12-28T07:00:00Z'), ['now', '', '']);
+  assert.deepEqual(labels('2026-12-28T07:30:00Z'), ['next in 30m', '', '']);
+  assert.deepEqual(labels('2026-12-28T10:15:00Z'), ['now']);
+});
+
+test('callCard: nothing left today shows tomorrow, without busy times', () => {
+  const c = card('2026-12-28T11:00:00Z'); // 12:00 in Madrid
+  assert.deepEqual(c.windows, []);
+  assert.deepEqual(c.tomorrow, ['8:00am–12:00pm']);
+  const never = { ...ROBIN, awakeFrom: '08:00', awakeTo: '12:00' };
+  assert.deepEqual(card('2026-12-28T11:00:00Z', { person: never }).tomorrow, []);
+});
+
+test('callCard: the bar covers my awake hours', () => {
+  const { bar } = card('2026-12-28T08:24:00Z'); // 09:24, a tenth of the way through 08:00-22:00
+  assert.deepEqual([bar.from, bar.to, Math.round(bar.now)], ['8am', '10pm', 10]);
+  assert.deepEqual(bar.windows.map(w => [Math.round(w.left), Math.round(w.width)]), [[0, 29]]);
+  assert.equal(bar.text, 'Good times today: 8:00am–12:00pm. The time now is 9:24am.');
+  assert.equal(card('2026-12-28T06:00:00Z').bar.now, null); // before I am up
 });

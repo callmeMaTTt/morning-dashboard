@@ -74,6 +74,7 @@ You need a Claude plan that includes Claude Code, artifacts and scheduled tasks,
 
 - **Change settings:** press **Settings**. Clocks change straight away, the rest after the next morning run.
 - **Add a widget:** press **Add widget**, choose Find or Ideas, and describe what you want. Up to 3 can be active.
+- **Call home:** finds the best times to call across time zones, around your calendar. Add people in **Settings**.
 - **Sort results:** **Save** keeps one, **Dismiss** hides it, and anything you leave moves to **Earlier**. Your choices guide the next search.
 - **Read a failed run, change the times, or turn it off:** use the [scheduled tasks page](https://claude.ai/code/routines).
 
